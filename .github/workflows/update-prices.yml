@@ -1,0 +1,45 @@
+# 每天從 poe.ninja 抓一次價格，重建 index.html；有變動才提交，GitHub Pages 會自動重新部署。
+name: 更新價格
+
+on:
+  schedule:
+    - cron: "17 22 * * *"   # 每天 UTC 22:17（台灣時間 06:17）
+  workflow_dispatch:          # 也可以在 Actions 頁面手動執行
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-prices
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 抓價格
+        run: python tools/fetch_prices.py
+
+      - name: 重建網頁
+        if: always()
+        run: python tools/build.py
+
+      - name: 有變動才提交
+        if: always()
+        run: |
+          if git diff --quiet -- data/prices.json index.html; then
+            echo "價格沒有變動"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/prices.json index.html
+          git commit -m "更新價格 $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push
