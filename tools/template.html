@@ -194,8 +194,8 @@ const UI = {
   view: ["檢視", "View"], clvl: ["角色等級", "Char level"], fit: ["只看穿得上的", "Only what I can equip"],
   reset: ["清除篩選", "Clear filters"], group: ["裝備大類", "Category"], slot: ["部位", "Item class"],
   mech: ["作用方式", "Mechanic"], tier: ["等階", "Tier"], aff: ["新增詞綴", "Adds"],
-  help: ["單選的再點一次就取消；複選可點多個，同一組之間是「或」。變灰的選項表示和目前條件不會同時出現，數字是加上該選項後的結果數。填入角色等級，裝上後可能穿不上的會標紅。",
-         "Click a selected single-choice filter again to clear it; multi-choice groups are OR. Greyed options can't combine with the current filters; numbers show the result count if added. Enter your character level to flag items you may not be able to equip afterwards."],
+  help: ["單選的再點一次就取消；複選可點多個，同一組之間是「或」。變灰的選項表示和目前條件不會同時出現，數字是加上該選項後的結果數。填入角色等級，裝上後穿不上的會標紅。",
+         "Click a selected single-choice filter again to clear it; multi-choice groups are OR. Greyed options can't combine with the current filters; numbers show the result count if added. Enter your character level to flag items you couldn't equip afterwards."],
   empty: ["沒有符合條件的項目", "Nothing matches these filters"],
   clvlPh: ["不填", "—"],
 };
@@ -282,15 +282,15 @@ function groupMods(rows){
 }
 const lvlOf = rs => { const l = rs.map(r => +r.lvl || 0); return l.length ? Math.min(...l) : 0; };
 function minLvl(it, st = state){ const rs = rowsInScope(it, st); return lvlOf(rs.length ? rs : it.rows); }
-// 需求等級：官方未公布公式。A = 80% 規則，B = 等於詞綴等級；標紅用較保守的 B
+// 需求等級 = floor(0.8 × 最高詞綴等級)，2026-12-21 用市集資料確認
 const reqA = l => Math.floor(l * 0.8);
-const tooHigh = l => state.clvl > 0 && l > state.clvl;
+const tooHigh = l => state.clvl > 0 && reqA(l) > state.clvl;
 function matches(it, st = state){
   if (st.mechs.size && !st.mechs.has(it.mech)) return false;
   if (st.tiers.size && !st.tiers.has(it.tier)) return false;
   const rs = rowsInScope(it, st);
   if ((st.group || st.slot || st.affs.size) && !rs.length) return false;
-  if (st.fit && st.clvl && minLvl(it, st) > st.clvl) return false;
+  if (st.fit && st.clvl && reqA(minLvl(it, st)) > st.clvl) return false;
   if (st.q){
     const q = st.q.toLowerCase();
     const hay = [it.tw, it.en, ...it.rows.flatMap(r => [r.mod, r.en])].join(" ").toLowerCase();
@@ -302,7 +302,7 @@ function matches(it, st = state){
 function countWith(over){ const st = {...state, ...over}; return DATA.items.filter(it => matches(it, st)).length; }
 function lvlTag(l){
   if (!l) return "";
-  const t = tooHigh(l) ? L(`裝上後可能要 Lv ${reqA(l)}–${l}，你目前 Lv ${state.clvl}`, `May require Lv ${reqA(l)}–${l} after crafting; you are Lv ${state.clvl}`) : L("詞綴等級", "Modifier level");
+  const t = tooHigh(l) ? L(`詞綴等級 ${l}，裝上後需求 Lv ${reqA(l)}，你目前 Lv ${state.clvl}`, `Mod level ${l}; requires Lv ${reqA(l)}; you are Lv ${state.clvl}`) : L(`詞綴等級 ${l}，裝上後需求 Lv ${reqA(l)}`, `Mod level ${l}; requires Lv ${reqA(l)}`);
   return `<span class="lv ${tooHigh(l) ? "hi" : ""}" title="${esc(t)}">Lv ${l}${tooHigh(l) ? " ▲" : ""}</span>`;
 }
 const badges = it => `<span class="badge ${MECH_CLS[it.mech]}">${mechShort(it.mech)}</span><span class="badge">${tierName(it.tier)}</span>`;
@@ -310,7 +310,7 @@ const badges = it => `<span class="badge ${MECH_CLS[it.mech]}">${mechShort(it.me
 // ---------- 清單 ----------
 function renderList(){
   $("#tbl").className = "list";
-  $("#th").innerHTML = `<tr><th></th><th data-s="name">${L("名稱","Name")}</th><th data-s="tier">${L("作用方式","Mechanic")}</th><th>${L("在所選部位的效果（滑過看全部，點擊看詳情；手機點一下看效果、再點一下看詳情）","Effect on the selected class (hover for all, click for details; on phones tap once to preview, twice for details)")}</th><th data-s="lvl" class="num" title="${esc(L("詞綴等級；裝上後需求等級可能被拉高到這附近","Modifier level; the item's level requirement may rise to around this"))}">${L("詞綴等級","Mod level")}</th><th data-s="price" class="price">${L("價格","Price")}</th></tr>`;
+  $("#th").innerHTML = `<tr><th></th><th data-s="name">${L("名稱","Name")}</th><th data-s="tier">${L("作用方式","Mechanic")}</th><th>${L("在所選部位的效果（滑過看全部，點擊看詳情；手機點一下看效果、再點一下看詳情）","Effect on the selected class (hover for all, click for details; on phones tap once to preview, twice for details)")}</th><th data-s="lvl" class="num" title="${esc(L("詞綴等級；裝上後需求等級 = 這個數字 × 0.8（無條件捨去）","Modifier level; the item's requirement becomes this × 0.8, rounded down"))}">${L("詞綴等級","Mod level")}</th><th data-s="price" class="price">${L("價格","Price")}</th></tr>`;
   document.querySelectorAll("th[data-s]").forEach(th => th.onclick = () => {
     const k = th.dataset.s; state.sort = k === "price" && state.sort === "price" ? "price-d" : k; $("#sort").value = state.sort; render();
   });
@@ -377,7 +377,7 @@ function lookupRows(t){
   return t.rows.filter(({it, r}) => matches(it, st)
     && (st.slot ? r.slot === st.slot : !st.group || SLOT_GROUP[r.slot] === st.group)
     && (!st.affs.size || st.affs.has(affKey(r.aff)))
-    && !(st.fit && st.clvl && (+r.lvl || 0) > st.clvl));
+    && !(st.fit && st.clvl && reqA(+r.lvl || 0) > st.clvl));
 }
 function renderLookup(){
   const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -464,7 +464,7 @@ function tipHTML(it){
     return `<div class="g ${hl?"hl":""}"><span class="${affCls(g.aff)}">[${affName(g.aff)}]</span> ${esc(modTxt(g.r))}<br><span class="s">${slotList(g.slots)}｜${L("詞綴等級","Mod level")} ${g.lvl}</span></div>`;
   });
   const l = minLvl(it);
-  const lv = l ? `<div class="more ${tooHigh(l) ? "warn" : ""}">${L(`裝上後，需求等級可能變成 Lv ${reqA(l)}–${l}（官方未公布公式）${tooHigh(l) ? `；你目前 Lv ${state.clvl}，可能穿不上` : ""}`, `After crafting, the requirement may become Lv ${reqA(l)}–${l} (formula unconfirmed)${tooHigh(l) ? `; you are Lv ${state.clvl} and may not be able to equip it` : ""}`)}</div>` : "";
+  const lv = l ? `<div class="more ${tooHigh(l) ? "warn" : ""}">${L(`裝上後，需求等級變成 Lv ${reqA(l)}（詞綴等級 ${l} × 0.8）${tooHigh(l) ? `；你目前 Lv ${state.clvl}，穿不上` : ""}`, `After crafting, the item requires Lv ${reqA(l)} (mod level ${l} × 0.8)${tooHigh(l) ? `; you are Lv ${state.clvl} and can't equip it` : ""}`)}</div>` : "";
   return `<h4>${esc(nm(it))}</h4><div class="en">${esc(nm2(it))}</div><div class="desc">${esc(L(it.desc, MECH_DESC_EN[it.mech]))}</div>${lines.slice(0,14).join("")}${lines.length>14?`<div class="more">${L(`還有 ${lines.length-14} 種，點擊看完整列表`, `${lines.length-14} more, click for the full list`)}</div>`:""}${lv}<div class="more">${TOUCH ? L("再點一次，看預兆搭配、等級提醒與同系列比較","Tap again for omens, level notes and tier comparison") : L("點擊看預兆搭配、等級提醒與同系列比較","Click for omens, level notes and tier comparison")}</div>`;
 }
 let TOUCH = matchMedia("(hover: none)").matches || matchMedia("(pointer: coarse)").matches;
@@ -506,8 +506,8 @@ function advice(it){
     out.tips.push(L("先把白裝點成只有 1–2 條好詞的魔法物品，再用精髓升稀有，比直接點稀有穩定。", "Make a Magic item with 1–2 good mods first, then essence it to Rare — more reliable than going straight to Rare."));
     out.tips.push(L("想要的詞綴在別的部位也有，就挑「這個部位才有」的精髓，避免和底材已有的詞衝突。", "If the mod you want exists elsewhere too, prefer an essence whose mod is unique to this class, so it won't clash with existing mods."));
     out.tips.push(L("升級後通常還有空位，可以接著用崇高石補詞，或之後換成完美精髓重洗一條。", "There are usually open slots afterwards: fill them with Exalted Orbs, or later swap one with a Perfect essence."));
-    out.tips.push(L("<b>練小號：</b>物品等級 ≤ 35 的裝備可以用升階鍛印（Sanguar Resin／Thread／Oil，1.0.0c 前叫 Crimson Copper／Leather／Silver）把一條詞綴升一階，再到瓦里克的重鑄台重鑄成破裂詞綴。升階後需求等級怎麼變、精髓詞綴能不能標鍛印，都<b>未確認</b>。",
-      "<b>Leveling alts:</b> on items of item level ≤ 35, the upgrading Forgemarks (Sanguar Resin / Thread / Oil, called Crimson Copper / Leather / Silver before 1.0.0c) raise one mod by a tier; then reforge at Varric's Reforging Bench into a fractured mod. How this affects the level requirement, and whether essence mods can be marked, is <b>unconfirmed</b>."));
+    out.tips.push(L("<b>練小號：</b>物品等級 ≤ 35 的裝備可以用升階鍛印（Sanguar Resin／Thread／Oil，1.0.0c 前叫 Crimson Copper／Leather／Silver）把一條詞綴升一階，再到瓦里克的重鑄台重鑄成破裂詞綴。升階後詞綴等級變高，需求等級也會照 × 0.8 跟著變高；精髓詞綴能不能標鍛印還<b>未確認</b>。",
+      "<b>Leveling alts:</b> on items of item level ≤ 35, the upgrading Forgemarks (Sanguar Resin / Thread / Oil, called Crimson Copper / Leather / Silver before 1.0.0c) raise one mod by a tier; then reforge at Varric's Reforging Bench into a fractured mod. The upgraded mod has a higher level, so the requirement rises by the same × 0.8 rule; whether essence mods can be marked is <b>unconfirmed</b>."));
   } else {
     out.how.push(it.mech === "fracture"
       ? L("對<b>稀有物品</b>使用：隨機移除一條詞綴，再加一條<b>破裂的工藝詞綴</b>（之後無法被移除）。", "Use on a <b>Rare item</b>: removes a random mod and adds a <b>fractured crafted mod</b> (can't be removed later).")
@@ -544,13 +544,11 @@ function levelHTML(it){
     li.push(L(`這顆的詞綴在資料上<b>沒有等級</b>（0），照理不會提高需求等級。`, `This modifier has <b>no level</b> (0) in the data, so it shouldn't raise the requirement.`));
   } else {
     li.push(L(`${where ? `在${esc(where)}，` : ""}這顆加上的詞綴等級是 <b>Lv ${range}</b>。`, `${where ? `On ${esc(where)}, t` : "T"}he added modifier is <b>level ${range}</b>.`));
-    li.push(L(`<b>需求等級：</b>裝上後，裝備的需求等級可能被拉到 <b>Lv ${a}–${hi}</b>；若底材本身需求更高，以底材為準。<span class="en">官方沒有公布公式，有兩種說法：80% 規則（取詞綴等級的 80% 無條件捨去，算出 ${a}），或直接等於詞綴等級（${hi}）。唯一的玩家回報（需求 8 的弩用精髓後變 36）兩種都說得通，<b>未確認</b>。</span>`,
-      `<b>Level requirement:</b> after crafting, the item may require <b>Lv ${a}–${hi}</b>; if the base already requires more, the base wins. <span class="en">GGG hasn't published the formula. Two candidates: 80% of the modifier level, rounded down (${a}), or equal to the modifier level (${hi}). The only player report (a level-8 crossbow became level 36) fits both — <b>unconfirmed</b>.</span>`));
-    if (state.clvl) li.push(state.clvl >= hi
-      ? L(`你填的角色等級是 Lv ${state.clvl}，兩種算法都穿得上。`, `At Lv ${state.clvl} you can equip it either way.`)
-      : state.clvl < a
-        ? `<span class="warn">${L(`你填的角色等級是 Lv ${state.clvl}，兩種算法都穿不上（至少要 Lv ${a}）。練等中的裝備建議改用低一階的精髓。`, `At Lv ${state.clvl} you can't equip it either way (needs at least Lv ${a}). For leveling gear, use a lower tier.`)}</span>`
-        : `<span class="warn">${L(`你填的角色等級是 Lv ${state.clvl}：80% 規則下穿得上，但如果需求等於詞綴等級就要到 Lv ${hi}。`, `At Lv ${state.clvl}: fine under the 80% rule, but you'd need Lv ${hi} if the requirement equals the modifier level.`)}</span>`);
+    li.push(L(`<b>需求等級：</b>裝上後，裝備的需求等級會變成 <b>Lv ${a}</b>（詞綴等級 ${hi} × 0.8，無條件捨去）；若底材或其他詞綴需求更高，以較高者為準。<span class="en">已用市集上 11 件項鍊的需求等級與詞綴等級對照確認。</span>`,
+      `<b>Level requirement:</b> after crafting, the item requires <b>Lv ${a}</b> (modifier level ${hi} × 0.8, rounded down); if the base or another mod needs more, the higher one wins. <span class="en">Confirmed against 11 market listings.</span>`));
+    if (state.clvl) li.push(state.clvl >= a
+      ? L(`你填的角色等級是 Lv ${state.clvl}，穿得上。`, `At Lv ${state.clvl} you can equip it.`)
+      : `<span class="warn">${L(`你填的角色等級是 Lv ${state.clvl}，穿不上（要 Lv ${a}）。練等中的裝備建議改用低一階的精髓。`, `At Lv ${state.clvl} you can't equip it (needs Lv ${a}). For leveling gear, use a lower tier.`)}</span>`);
     li.push(L(`<b>物品等級：</b>建議底材的物品等級至少 ${hi}。物品等級比詞綴等級低時，精髓能不能用、會不會改加較低階的詞綴，官方沒有說明，第三方攻略的說法也不一致，<b>未確認</b>；用貴的精髓前，先在便宜的底材上試一次。`,
       `<b>Item level:</b> a base of item level ${hi}+ is recommended. Whether an essence works on lower item levels, or adds a lower tier instead, isn't documented and guides disagree — <b>unconfirmed</b>. Test on a cheap base before using an expensive essence.`));
   }
@@ -629,8 +627,8 @@ function applyStatic(){
   const ne = DATA.items.filter(x=>x.kind==="essence").length, na = DATA.items.filter(x=>x.kind==="alloy").length;
   $("#meta").innerHTML = L(`${DATA.items.length} 種（精髓 ${ne}、合金 ${na}）｜價格更新於 ${esc(pricedTxt)}，1 D = ${DATA.d_in_c} C，1 C ≈ ${EX_PER_C.toFixed(1)} EX`, `${DATA.items.length} items (${ne} essences, ${na} alloys) · prices updated ${esc(pricedTxt)}, 1 D = ${DATA.d_in_c} C, 1 C ≈ ${EX_PER_C.toFixed(1)} EX`)
     + (staleDays > 3 ? `<span class="stale">${L(`價格已 ${Math.floor(staleDays)} 天沒更新`, `prices are ${Math.floor(staleDays)} days old`)}</span>` : "");
-  $("#foot").innerHTML = L(`資料來源：詞綴與圖示取自 poe2db.tw（繁中／英文）；價格取自 poe.ninja，每天自動更新一次（更新於 ${esc(pricedTxt)}）。價格會變動，購買前請看即時價。「詞綴等級」是 poe2db 標示的 Required Level；裝上後需求等級的公式與物品等級限制官方未公布，標「未確認」的地方請自行在遊戲中確認。角色等級和語言設定只存在你自己的瀏覽器裡。`,
-    `Sources: modifiers and icons from poe2db.tw (English / Traditional Chinese); prices from poe.ninja, updated daily (last ${esc(pricedTxt)}). Prices change — check live prices before buying. “Mod level” is poe2db's Required Level; the level-requirement formula and item-level limits are not published by GGG, so anything marked “unconfirmed” should be checked in game. Your character level and language are stored only in your own browser.`);
+  $("#foot").innerHTML = L(`資料來源：詞綴與圖示取自 poe2db.tw（繁中／英文）；價格取自 poe.ninja，每天自動更新一次（更新於 ${esc(pricedTxt)}）。價格會變動，購買前請看即時價。「詞綴等級」是 poe2db 標示的 Required Level；裝上後需求等級 = 詞綴等級 × 0.8（無條件捨去），已用市集資料確認；物品等級限制官方未公布，標「未確認」的地方請自行在遊戲中確認。角色等級和語言設定只存在你自己的瀏覽器裡。`,
+    `Sources: modifiers and icons from poe2db.tw (English / Traditional Chinese); prices from poe.ninja, updated daily (last ${esc(pricedTxt)}). Prices change — check live prices before buying. “Mod level” is poe2db's Required Level; the item's requirement is mod level × 0.8, rounded down (checked against market listings); item-level limits are not published by GGG, so anything marked “unconfirmed” should be checked in game. Your character level and language are stored only in your own browser.`);
 }
 function setLang(k){
   LANG = k; if (LS) LS.setItem("poe2ess.lang", k);
