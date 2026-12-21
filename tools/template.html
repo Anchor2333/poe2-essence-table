@@ -43,24 +43,41 @@ b.n{color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
 .tabs{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px;gap:2px}
 .tabs button{background:none;border:0;border-radius:6px;padding:5px 12px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap}
 .tabs button:hover{color:var(--text)}
-.tabs button.on{background:var(--gold-bg);color:var(--gold2)}
+.tabs button.on{background:var(--dsp-on-bg);color:var(--dsp-on)}
 .search{flex:1;min-width:200px;position:relative}
 .search input{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 12px 7px 32px;font-size:14px}
 .search input:focus{outline:none;border-color:var(--gold)}
 .search::before{content:"⌕";position:absolute;left:11px;top:50%;transform:translateY(-52%);color:var(--faint);font-size:17px}
-.langs{display:flex;gap:2px}
-.langs button{background:none;border:1px solid transparent;border-radius:6px;padding:3px 8px;font-size:13px;font-weight:600;color:var(--faint);cursor:pointer}
-.langs button.on{color:var(--text);border-color:var(--line2)}
+.langs{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px;gap:2px}
+.langs button{background:none;border:0;border-radius:6px;padding:3px 8px;font-size:13px;font-weight:650;color:var(--muted);cursor:pointer}
+.langs button:hover{color:var(--text)}
+.langs button.on{background:var(--dsp-on-bg);color:var(--dsp-on)}
 #fbtn{display:none}
 
 /* 版面 */
 .layout{display:grid;grid-template-columns:340px minmax(0,1fr);min-height:calc(100vh - 60px)}
 .fhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 10px;border-bottom:1px solid var(--line)}
-.fhead b{font-size:15px;color:var(--gold2)}
+.fhead b{font-size:15px;color:var(--text)}
 .seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:2px;gap:2px}
 .seg button{background:none;border:0;border-radius:5px;padding:3px 9px;font-size:12.5px;font-weight:650;color:var(--muted);cursor:pointer;white-space:nowrap}
 .seg button:hover{color:var(--text)}
-.seg button.on{background:var(--gold-bg);color:var(--gold2)}
+.seg button.on{background:var(--dsp-on-bg);color:var(--dsp-on)}
+/* 按鈕三種用途，外觀固定：
+   顯示切換（檢視、篩選位置、排序、語言）＝灰底分段按鈕＋線條圖示，選中時反白（淺底深字）
+   篩選＝勾選框／圓鈕／部位方塊，用各分類的顏色
+   動作（清除、返回、完成）＝底線文字＋前面小圖示 */
+:root{--dsp-on-bg:#e6dfd1;--dsp-on:#16130e}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+svg.i .f{fill:currentColor;stroke:none}
+.tabs button{display:inline-flex;align-items:center;gap:6px}
+.seg.icons button{padding:4px 7px;display:grid;place-items:center}
+.seg.icons svg.i{width:20px;height:20px}
+.sortw{display:inline-flex;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:0 4px 0 8px;color:var(--muted)}
+.sortw #sort{border:0;background:none;padding:5px 4px}
+.sortw[hidden]{display:none}
+.fhead b{display:inline-flex;align-items:center;gap:6px}
+.clear{display:inline-flex;align-items:center;gap:4px}
+.clear svg.i{width:13px;height:13px}
 .affrow{display:grid;grid-template-columns:1fr 1fr;gap:2px}
 /* 每個篩選分類一個顏色：標題色條、勾選框、選中文字、上方的條件標籤都用同一色 */
 #smechs,.tag.c-mech{--ac:#ffd479}
@@ -86,7 +103,7 @@ b.n{color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
 .hand{display:contents}
 .hand>b{grid-column:1 / -1;font-size:11.5px;font-weight:650;color:var(--faint);margin:2px 0 -1px 2px;letter-spacing:.04em}
 .hand+.hand>b{margin-top:6px}
-#active .tag{color:var(--ac,var(--gold2));border-color:color-mix(in srgb, var(--ac,var(--gold)) 45%, transparent);background:color-mix(in srgb, var(--ac,var(--gold)) 13%, transparent)}
+#active .tag{white-space:nowrap;color:var(--ac,var(--gold2));border-color:color-mix(in srgb, var(--ac,var(--gold)) 45%, transparent);background:color-mix(in srgb, var(--ac,var(--gold)) 13%, transparent)}
 #active .tag::after{color:var(--ac,var(--gold))}
 /* 圖示檢視：像遊戲裡的精髓倉庫，位置固定，不符合的變淡 */
 #grid .gsec{margin:2px 0 18px}
@@ -329,7 +346,7 @@ footer{color:var(--faint);font-size:12px;padding:18px 20px 30px;border-top:1px s
     <div class="bar">
       <div class="total" id="total"></div>
       <div class="act" id="active"></div>
-      <select id="sort"></select>
+      <label class="sortw" id="sortw"><svg class="i" viewBox="0 0 16 16"><path d="M5 2.5v11M2.5 11 5 13.5 7.5 11M11 13.5v-11M8.5 5 11 2.5 13.5 5"/></svg><select id="sort"></select></label>
     </div>
     <div id="note" class="note"></div>
     <table id="tbl"><thead id="th"></thead><tbody id="tb"></tbody></table>
@@ -580,7 +597,7 @@ function renderLookup(){
   $("#lkList").querySelectorAll(".opt").forEach(b => b.onclick = () => { state.tpl = state.tpl === b.dataset.k ? "" : b.dataset.k; renderLookup(); if (matchMedia("(max-width:900px)").matches) $("#lkRes").scrollIntoView({behavior:"smooth"}); });
   total(ts.length, null, L("種詞綴", "modifiers"));
   const back = state.back && byId(state.back.id);
-  $("#note").innerHTML = (back ? `<button class="clear" id="goback">${esc(L(`← 回到「${nm(back)}」`, `← Back to ${nm(back)}`))}</button>　` : "")
+  $("#note").innerHTML = (back ? `<button class="clear" id="goback">${ico("back")}${esc(L(`回到「${nm(back)}」`, `Back to ${nm(back)}`))}</button>　` : "")
     + L("左邊選詞綴，右邊看哪些精髓或合金能加、用在哪裡、多少錢。再點一次可取消選取。數字不同但寫法相同的算同一種。",
     "Pick a modifier on the left to see which essences or alloys add it, where, and for how much. Click it again to deselect.");
   if (back) $("#goback").onclick = () => { const b = state.back; state.back = null; state.view = b.view; drawTop(); render(); openModal(byId(b.id)); };
@@ -601,7 +618,7 @@ function renderLookup(){
 function render(){
   hideTip();
   const lk = state.view === "lookup";
-  $("#sort").hidden = state.view !== "list";
+  $("#sortw").hidden = state.view !== "list";
   const gv = state.view === "grid";
   $("#tbl").hidden = lk || gv; $("#lk").hidden = !lk; $("#grid").hidden = !gv;
   $("#q").placeholder = lk ? L("搜尋詞綴：生命、抗性、攻擊速度…", "Search modifiers: Life, Resistance…")
@@ -644,7 +661,7 @@ function drawMe(){
   $("#side").dataset.lang = LANG;
   $("#side").innerHTML = `
     <div class="side-head"><b>${L("篩選","Filters")}</b><button class="clear" id="sdone">${L("完成","Done")}</button></div>
-    <div class="fhead"><b>${L("篩選","Filters")}</b><span class="seg" id="lay" title="${esc(L("篩選區放哪裡","Where the filters go"))}">${[["top",L("放上方","Top")],["side",L("放左側","Left")]].map(x => `<button data-l="${x[0]}">${x[1]}</button>`).join("")}</span></div>
+    <div class="fhead"><b>${ico("filter")}${L("篩選","Filters")}</b><span class="seg icons" id="lay" role="group" aria-label="${esc(L("篩選區位置","Filter panel position"))}">${[["top",L("篩選區放在上方","Filters on top")],["side",L("篩選區放在左側","Filters on the left")]].map(x => `<button data-l="${x[0]}" title="${esc(x[1])}" aria-label="${esc(x[1])}">${ico(x[0])}</button>`).join("")}</span></div>
     <div id="sdyn"></div>
     <div class="blk" id="sme"><div class="sec-h">${L("我的角色","My character")}</div>
       <label class="me"><span class="k">${L("角色等級","Level")}</span><input type="number" id="clvl" min="1" max="100" inputmode="numeric" placeholder="—" value="${state.clvl || ""}"></label>
@@ -682,14 +699,28 @@ function activeTags(){
 function drawActive(){
   const t = activeTags();
   $("#active").innerHTML = t.map((x, i) => `<button class="tag c-${x[2]}" data-i="${i}" title="${esc(L("移除這個條件","Remove"))}">${esc(x[0])}</button>`).join("")
-    + (t.length > 1 ? `<button class="clear" id="clearall">${L("全部清除","Clear all")}</button>` : "");
+    + (t.length > 1 ? `<button class="clear" id="clearall">${ico("x")}${L("全部清除","Clear all")}</button>` : "");
   $("#active").querySelectorAll(".tag").forEach(b => b.onclick = () => { t[+b.dataset.i][1](); redraw(); });
   const ca = $("#clearall"); if (ca) ca.onclick = resetAll;
-  $("#fbtn").innerHTML = `${L("篩選","Filters")}${t.length ? ` <b>${t.length}</b>` : ""}`;
+  $("#fbtn").innerHTML = `${ico("filter")}${L("篩選","Filters")}${t.length ? ` <b>${t.length}</b>` : ""}`;
 }
 function resetAll(){ Object.assign(state, {q:"", group:null, slot:null, fit:false}); state.mechs.clear(); state.tiers.clear(); state.affs.clear(); $("#q").value = ""; redraw(); }
+// 線條圖示（顯示切換用；篩選區標題用漏斗）
+const ICONS = {
+  list:   '<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path class="f" d="M2 3h2v2H2zM2 7h2v2H2zM2 11h2v2H2z"/>',
+  grid:   '<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>',
+  series: '<path d="M3 13.5v-3M6.3 13.5V8M9.7 13.5V5.5M13 13.5V3"/>',
+  lookup: '<circle cx="7" cy="7" r="4.3"/><path d="m10.2 10.2 3.3 3.3"/>',
+  top:    '<rect x="1.5" y="2" width="13" height="12" rx="1.5"/><path class="f" d="M2.2 2.7h11.6v4H2.2z"/>',
+  side:   '<rect x="1.5" y="2" width="13" height="12" rx="1.5"/><path class="f" d="M2.2 2.7h4.3v10.6H2.2z"/>',
+  filter: '<path d="M2 3h12L9.5 8.5v4.5l-3-1.5v-3z"/>',
+  x:      '<path d="m4 4 8 8M12 4l-8 8"/>',
+  back:   '<path d="M13 8H3.5M7 4.5 3.5 8 7 11.5"/>'
+};
+const ico = k => `<svg class="i" viewBox="0 0 16 16" aria-hidden="true">${ICONS[k]}</svg>`;
 function drawTop(){
-  $("#views").innerHTML = VIEWS.map(v => `<button data-k="${v[0]}" class="${state.view === v[0] ? "on" : ""}">${L(v[1], v[2])}</button>`).join("");
+  $("#views").innerHTML = VIEWS.map(v => `<button data-k="${v[0]}" class="${state.view === v[0] ? "on" : ""}" title="${esc(L(`切換成「${v[1]}」顯示`, `Show as ${v[2]}`))}">${ico(v[0])}<span>${L(v[1], v[2])}</span></button>`).join("");
+  $("#sortw").title = L("排序方式（顯示順序，不會篩掉任何項目）", "Sort order (doesn't filter anything)");
   $("#views").querySelectorAll("button").forEach(b => b.onclick = () => { state.view = b.dataset.k; state.back = null; drawTop(); render(); });
   $("#langs").innerHTML = [["zh","中文"],["en","EN"]].map(x => `<button data-k="${x[0]}" class="${LANG === x[0] ? "on" : ""}">${x[1]}</button>`).join("");
   $("#langs").querySelectorAll("button").forEach(b => b.onclick = () => setLang(b.dataset.k));
