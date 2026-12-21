@@ -2,7 +2,9 @@
 
 **線上版：https://anchor2333.github.io/poe2-essence-table/**
 
-Path of Exile 2 精髓（82 種）與合金（13 種）的互動查詢表，繁體中文介面。
+Path of Exile 2 精髓（82 種）與合金（13 種）的互動查詢表，繁體中文／英文介面（右上角切換，也可以在網址加 `?lang=en`）。
+
+PoE2 Essence & Alloy Finder — Traditional Chinese / English UI (toggle at top right, or add `?lang=en`).
 
 - 依裝備大類、部位、作用方式（魔法升稀有／稀有移除再新增／破裂工藝）、等階、前綴或後綴篩選；再點一次取消，不會同時出現的選項會變灰
 - 電腦：滑鼠滑過看各部位效果，點擊看可搭配的結晶之兆與建議做法

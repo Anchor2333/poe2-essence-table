@@ -73,6 +73,8 @@ tbody tr.sel{background:#2b241b}
 #sort:disabled{opacity:.4}
 .note{color:var(--dim);font-size:12px;margin:2px 0 8px}
 .note:empty{display:none}
+.langs{margin-left:auto;display:inline-flex;gap:4px}
+.langs .chip{padding:2px 10px;font-size:12px}
 .clv{color:var(--dim);font-size:12px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .clv input[type=number]{width:64px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 6px;font:inherit}
 .lv.hi,td.num.hi{color:var(--red)}
@@ -143,31 +145,26 @@ table.eff th.cur,table.eff td.cur{background:#3b2f1c;color:var(--gold2)}
 </head>
 <body>
 <header>
-  <h1>PoE2 精髓與合金查詢</h1>
+  <h1 id="title"></h1>
   <span class="meta" id="meta"></span>
+  <span id="langs" class="langs"></span>
 </header>
 <div class="controls" id="controls">
-  <div class="row"><span class="lbl">檢視</span><span id="views"></span></div>
+  <div class="row"><span class="lbl" data-i="view"></span><span id="views"></span></div>
   <div class="row">
-    <input type="search" id="q" placeholder="搜尋名稱或詞綴（中英文皆可），例如：生命、抗性、Life">
-    <select id="sort">
-      <option value="tier">排序：種類與等階</option>
-      <option value="price">排序：價格（低→高）</option>
-      <option value="price-d">排序：價格（高→低）</option>
-      <option value="lvl">排序：詞綴等級</option>
-      <option value="name">排序：名稱</option>
-    </select>
-    <label class="clv">角色等級 <input type="number" id="clvl" min="1" max="100" inputmode="numeric" placeholder="不填"></label>
-    <label class="clv"><input type="checkbox" id="fit"> 只看穿得上的</label>
-    <button class="chip" id="reset">清除篩選</button>
+    <input type="search" id="q">
+    <select id="sort"></select>
+    <label class="clv"><span data-i="clvl"></span> <input type="number" id="clvl" min="1" max="100" inputmode="numeric"></label>
+    <label class="clv"><input type="checkbox" id="fit"> <span data-i="fit"></span></label>
+    <button class="chip" id="reset"></button>
     <span class="count" id="count"></span>
   </div>
-  <div class="row en" style="font-size:12px">單選的再點一次就取消；複選可點多個，同一組之間是「或」。變灰的選項表示和目前條件不會同時出現，數字是加上該選項後的結果數。填入角色等級，詞綴等級比你高的會標紅。</div>
-  <div class="row"><span class="lbl">裝備大類</span><span id="groups"></span></div>
-  <div class="row"><span class="lbl">部位</span><span id="slots"></span></div>
-  <div class="row"><span class="lbl">作用方式</span><span id="mechs"></span></div>
-  <div class="row"><span class="lbl">等階</span><span id="tiers"></span></div>
-  <div class="row"><span class="lbl">新增詞綴</span><span id="affs"></span></div>
+  <div class="row en" style="font-size:12px" data-i="help"></div>
+  <div class="row"><span class="lbl" data-i="group"></span><span id="groups"></span></div>
+  <div class="row"><span class="lbl" data-i="slot"></span><span id="slots"></span></div>
+  <div class="row"><span class="lbl" data-i="mech"></span><span id="mechs"></span></div>
+  <div class="row"><span class="lbl" data-i="tier"></span><span id="tiers"></span></div>
+  <div class="row"><span class="lbl" data-i="aff"></span><span id="affs"></span></div>
 </div>
 <main>
   <div id="note" class="note"></div>
@@ -175,7 +172,7 @@ table.eff th.cur,table.eff td.cur{background:#3b2f1c;color:var(--gold2)}
     <thead id="th"></thead>
     <tbody id="tb"></tbody>
   </table>
-  <div class="empty" id="empty" hidden>沒有符合條件的項目</div>
+  <div class="empty" id="empty" hidden></div>
   <div class="lkwrap" id="lk" hidden><div id="lkList"></div><div id="lkRes"></div></div>
 </main>
 <footer id="foot"></footer>
@@ -186,32 +183,61 @@ table.eff th.cur,table.eff td.cur{background:#3b2f1c;color:var(--gold2)}
 const DATA = /*DATA*/;
 const EX_PER_C = DATA.ex_per_c;
 
+// ---------- 語言 ----------
+const LS = (() => { try { return localStorage; } catch { return null; } })();
+const urlLang = new URLSearchParams(location.search).get("lang");
+let LANG = ["zh","en"].includes(urlLang) ? urlLang
+  : (LS && LS.getItem("poe2ess.lang")) || (/^zh/i.test(navigator.language || "") ? "zh" : "en");
+const L = (zh, en) => LANG === "en" ? en : zh;
+const UI = {
+  title: ["PoE2 精髓與合金查詢", "PoE2 Essence & Alloy Finder"],
+  view: ["檢視", "View"], clvl: ["角色等級", "Char level"], fit: ["只看穿得上的", "Only what I can equip"],
+  reset: ["清除篩選", "Clear filters"], group: ["裝備大類", "Category"], slot: ["部位", "Item class"],
+  mech: ["作用方式", "Mechanic"], tier: ["等階", "Tier"], aff: ["新增詞綴", "Adds"],
+  help: ["單選的再點一次就取消；複選可點多個，同一組之間是「或」。變灰的選項表示和目前條件不會同時出現，數字是加上該選項後的結果數。填入角色等級，裝上後可能穿不上的會標紅。",
+         "Click a selected single-choice filter again to clear it; multi-choice groups are OR. Greyed options can't combine with the current filters; numbers show the result count if added. Enter your character level to flag items you may not be able to equip afterwards."],
+  empty: ["沒有符合條件的項目", "Nothing matches these filters"],
+  clvlPh: ["不填", "—"],
+};
+const SORTS = [["tier","排序：種類與等階","Sort: type & tier"],["price","排序：價格（低→高）","Sort: price (low→high)"],["price-d","排序：價格（高→低）","Sort: price (high→low)"],["lvl","排序：詞綴等級","Sort: modifier level"],["name","排序：名稱","Sort: name"]];
+
 const GROUPS = {
   "武器": ["單手劍","單手斧","單手錘","匕首","鏈錘","雙手劍","雙手斧","雙手錘","長矛","細杖","弓","十字弓","魔符","權杖","法杖","長杖"],
   "防具": ["頭部","胸甲","手套","鞋子","塔盾","輕盾","圓盾","紋章盾","法器"],
   "飾品": ["戒指","項鍊","腰帶"],
   "其他": ["箭袋","陷阱"]
 };
+const GROUP_EN = {"武器":"Weapons","防具":"Armour","飾品":"Jewellery","其他":"Other"};
+const SLOT_EN = {}; for (const it of DATA.items) for (const r of it.rows) if (r.slot_en) SLOT_EN[r.slot] = r.slot_en;
+const slotName = s => LANG === "en" ? (SLOT_EN[s] || s) : s;
+const groupName = g => LANG === "en" ? (GROUP_EN[g] || g) : g;
+const slotList = ss => ss.map(slotName).join(L("、", ", "));
 const SLOT_GROUP = {}; for (const [g, ss] of Object.entries(GROUPS)) for (const s of ss) SLOT_GROUP[s] = g;
 const SLOT_ORDER = Object.values(GROUPS).flat();
-const TIERS = [["lesser","低階"],["normal","一般"],["greater","高階"],["perfect","完美"],["corrupted","腐化"],["alloy","合金"]];
-const TIER_NAME = Object.fromEntries(TIERS);
+const TIERS = [["lesser","低階","Lesser"],["normal","一般","Normal"],["greater","高階","Greater"],["perfect","完美","Perfect"],["corrupted","腐化","Corrupted"],["alloy","合金","Alloy"]];
+const tierName = k => { const t = TIERS.find(x => x[0] === k); return L(t[1], t[2]); };
 const TIER_ORDER = Object.fromEntries(TIERS.map((t,i)=>[t[0],i]));
-const MECHS = [["upgrade","魔法 → 稀有，加一條必出詞綴"],["reroll","稀有：隨機移除一條，再加一條必出詞綴"],["fracture","稀有：移除一條，加一條破裂工藝詞綴"]];
-const MECH_SHORT = {upgrade:"魔法→稀有", reroll:"稀有：移除＋新增", fracture:"破裂工藝"};
+const MECHS = [["upgrade","魔法 → 稀有，加一條必出詞綴","Magic → Rare, adds a guaranteed mod"],["reroll","稀有：隨機移除一條，再加一條必出詞綴","Rare: removes a random mod, adds a guaranteed one"],["fracture","稀有：移除一條，加一條破裂工藝詞綴","Rare: removes a mod, adds a fractured crafted mod"]];
+const MECH_SHORT = {upgrade:["魔法→稀有","Magic→Rare"], reroll:["稀有：移除＋新增","Rare: remove + add"], fracture:["破裂工藝","Fractured craft"]};
+const mechShort = m => L(...MECH_SHORT[m]);
+const MECH_DESC_EN = {upgrade:"Upgrades a Magic item to Rare, adding a guaranteed modifier", reroll:"Removes a random modifier and adds a guaranteed modifier to a Rare item", fracture:"Removes a random modifier and adds a guaranteed fractured crafted modifier to a Rare item"};
 const MECH_CLS = {upgrade:"b-up", reroll:"b-rr", fracture:"b-fr"};
-const VIEWS = [["list","清單"],["series","同系列並排比較"],["lookup","詞綴反查"]];
+const VIEWS = [["list","清單","List"],["series","同系列並排比較","Compare tiers"],["lookup","詞綴反查","Find by modifier"]];
 const OMEN = {
-  pre: {tw:"左旋結晶之兆", en:"Omen of Sinistral Crystallisation", eff:"只移除前綴", key:"Omen of Sinistral Crystallisation"},
-  suf: {tw:"右旋結晶之兆", en:"Omen of Dextral Crystallisation", eff:"只移除後綴", key:"Omen of Dextral Crystallisation"}
+  pre: {tw:"左旋結晶之兆", en:"Omen of Sinistral Crystallisation", eff:["只移除前綴","removes only prefixes"]},
+  suf: {tw:"右旋結晶之兆", en:"Omen of Dextral Crystallisation", eff:["只移除後綴","removes only suffixes"]}
 };
+const nm = it => LANG === "en" ? it.en : it.tw;
+const nm2 = it => LANG === "en" ? it.tw : it.en;
+const modTxt = r => LANG === "en" ? (r.en || r.mod) : r.mod;
+const affName = a => LANG === "en" ? (a === "前綴" ? "Prefix" : "Suffix") : a;
 
 // 同系列：同一個 base 的低階／一般／高階／完美
 const FAMS = new Map();
 for (const it of DATA.items){ if (!FAMS.has(it.base)) FAMS.set(it.base, []); FAMS.get(it.base).push(it); }
 for (const v of FAMS.values()) v.sort((a,b) => TIER_ORDER[a.tier] - TIER_ORDER[b.tier]);
 const FAM_ORDER = Object.fromEntries([...FAMS.keys()].map((k,i) => [k,i]));
-const famName = base => { const v = FAMS.get(base); return (v.find(x => x.tier === "normal") || v[0]).tw; };
+const famHead = base => { const v = FAMS.get(base); return v.find(x => x.tier === "normal") || v[0]; };
 
 // 詞綴反查：把數字換成 # 當成同一種詞綴
 const TPL = s => String(s).replace(/\(\d+(?:\.\d+)?[–-]\d+(?:\.\d+)?\)|\d+(?:\.\d+)?/g, "#");
@@ -226,15 +252,15 @@ const MODIDX = (() => {
   return m;
 })();
 const tplKey = r => TPL(r.mod) + "|" + r.aff;
+const tplTxt = t => LANG === "en" ? (t.tplEn || t.tpl) : t.tpl;
 
-const LS = (() => { try { return localStorage; } catch { return null; } })();
 const state = {view:"list", q:"", group:null, slot:null, mechs:new Set(), tiers:new Set(), affs:new Set(), sort:"tier", tpl:null,
   clvl: +(LS && LS.getItem("poe2ess.clvl")) || 0, fit: false};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 function fmtC(c){
-  if (c == null) return '<span class="en">無資料</span>';
+  if (c == null) return `<span class="en">${L("無資料","no data")}</span>`;
   const v = c >= 10 ? c.toFixed(1) : c >= 1 ? c.toFixed(2) : c.toFixed(3);
   const ex = c * EX_PER_C;
   return `${v} C<span class="ex">≈ ${ex >= 10 ? ex.toFixed(0) : ex.toFixed(1)} EX</span>`;
@@ -251,11 +277,13 @@ function rowsInScope(it, st = state){
 }
 function groupMods(rows){
   const m = new Map();
-  for (const r of rows){ const k = r.mod + "|" + r.aff; if (!m.has(k)) m.set(k, {mod:r.mod, en:r.en, aff:r.aff, lvl:r.lvl, slots:[], k:tplKey(r)}); m.get(k).slots.push(r.slot); }
+  for (const r of rows){ const k = r.mod + "|" + r.aff; if (!m.has(k)) m.set(k, {r, aff:r.aff, lvl:r.lvl, slots:[], k:tplKey(r)}); m.get(k).slots.push(r.slot); }
   return [...m.values()];
 }
 const lvlOf = rs => { const l = rs.map(r => +r.lvl || 0); return l.length ? Math.min(...l) : 0; };
 function minLvl(it, st = state){ const rs = rowsInScope(it, st); return lvlOf(rs.length ? rs : it.rows); }
+// 需求等級：官方未公布公式。A = 80% 規則，B = 等於詞綴等級；標紅用較保守的 B
+const reqA = l => Math.floor(l * 0.8);
 const tooHigh = l => state.clvl > 0 && l > state.clvl;
 function matches(it, st = state){
   if (st.mechs.size && !st.mechs.has(it.mech)) return false;
@@ -272,12 +300,17 @@ function matches(it, st = state){
 }
 // 假設多套用一個選項後還剩幾項（同一組的其他選項不算），0 就表示不能同時出現
 function countWith(over){ const st = {...state, ...over}; return DATA.items.filter(it => matches(it, st)).length; }
-function lvlTag(l){ return l ? `<span class="lv ${tooHigh(l) ? "hi" : ""}" title="${tooHigh(l) ? `比你的角色高 ${l - state.clvl} 級` : "詞綴等級"}">Lv ${l}${tooHigh(l) ? " ▲" : ""}</span>` : ""; }
+function lvlTag(l){
+  if (!l) return "";
+  const t = tooHigh(l) ? L(`裝上後可能要 Lv ${reqA(l)}–${l}，你目前 Lv ${state.clvl}`, `May require Lv ${reqA(l)}–${l} after crafting; you are Lv ${state.clvl}`) : L("詞綴等級", "Modifier level");
+  return `<span class="lv ${tooHigh(l) ? "hi" : ""}" title="${esc(t)}">Lv ${l}${tooHigh(l) ? " ▲" : ""}</span>`;
+}
+const badges = it => `<span class="badge ${MECH_CLS[it.mech]}">${mechShort(it.mech)}</span><span class="badge">${tierName(it.tier)}</span>`;
 
 // ---------- 清單 ----------
 function renderList(){
   $("#tbl").className = "list";
-  $("#th").innerHTML = `<tr><th></th><th data-s="name">名稱</th><th data-s="tier">作用方式</th><th>在所選部位的效果（滑過看全部，點擊看詳情；手機點一下看效果、再點一下看詳情）</th><th data-s="lvl" class="num" title="裝上後，裝備的穿戴需求大約會被拉到這個等級">詞綴等級</th><th data-s="price" class="price">價格</th></tr>`;
+  $("#th").innerHTML = `<tr><th></th><th data-s="name">${L("名稱","Name")}</th><th data-s="tier">${L("作用方式","Mechanic")}</th><th>${L("在所選部位的效果（滑過看全部，點擊看詳情；手機點一下看效果、再點一下看詳情）","Effect on the selected class (hover for all, click for details; on phones tap once to preview, twice for details)")}</th><th data-s="lvl" class="num" title="${esc(L("詞綴等級；裝上後需求等級可能被拉高到這附近","Modifier level; the item's level requirement may rise to around this"))}">${L("詞綴等級","Mod level")}</th><th data-s="price" class="price">${L("價格","Price")}</th></tr>`;
   document.querySelectorAll("th[data-s]").forEach(th => th.onclick = () => {
     const k = th.dataset.s; state.sort = k === "price" && state.sort === "price" ? "price-d" : k; $("#sort").value = state.sort; render();
   });
@@ -287,54 +320,55 @@ function renderList(){
   list.sort(s === "price" ? (a,b)=>(a.price_c??1e9)-(b.price_c??1e9)
           : s === "price-d" ? (a,b)=>(b.price_c??-1)-(a.price_c??-1)
           : s === "lvl" ? (a,b)=>minLvl(a)-minLvl(b) || byTier(a,b)
-          : s === "name" ? (a,b)=>a.tw.localeCompare(b.tw, "zh-Hant")
+          : s === "name" ? (a,b)=>nm(a).localeCompare(nm(b), L("zh-Hant","en"))
           : byTier);
   document.querySelectorAll("th[data-s]").forEach(th => th.classList.toggle("sorted", s.startsWith(th.dataset.s)));
   $("#tb").innerHTML = list.map(it => {
     const rs = rowsInScope(it);
     const show = groupMods(rs.length ? rs : it.rows);
     const scoped = !!(state.slot || state.group || state.affs.size);
-    let eff = show.slice(0, 2).map(g => `<div class="mod"><span class="${affCls(g.aff)}">[${g.aff}]</span> ${esc(g.mod)} <span class="slot">${scoped || show.length===1 ? "" : "（"+g.slots.slice(0,3).join("、")+(g.slots.length>3?"…":"")+"）"}</span></div>`).join("");
-    if (show.length > 2) eff += `<div class="en">還有 ${show.length-2} 種效果，滑過查看</div>`;
+    let eff = show.slice(0, 2).map(g => `<div class="mod"><span class="${affCls(g.aff)}">[${affName(g.aff)}]</span> ${esc(modTxt(g.r))} <span class="slot">${scoped || show.length===1 ? "" : "（"+slotList(g.slots.slice(0,3))+(g.slots.length>3?"…":"")+"）"}</span></div>`).join("");
+    if (show.length > 2) eff += `<div class="en">${L(`還有 ${show.length-2} 種效果，滑過查看`, `${show.length-2} more, hover to see`)}</div>`;
     const l = minLvl(it);
     return `<tr data-id="${it.id}">
       <td class="ic"><img src="${imgOf(it)}" alt="" loading="lazy"></td>
-      <td><div class="nm">${esc(it.tw)}</div><div class="en">${esc(it.en)}</div></td>
-      <td><span class="badge ${MECH_CLS[it.mech]}">${MECH_SHORT[it.mech]}</span><span class="badge">${TIER_NAME[it.tier]}</span><span class="mlv">${lvlTag(l)}</span></td>
+      <td><div class="nm">${esc(nm(it))}</div><div class="en">${esc(nm2(it))}</div></td>
+      <td>${badges(it)}<span class="mlv">${lvlTag(l)}</span></td>
       <td>${eff}</td>
       <td class="num ${tooHigh(l) ? "hi" : ""}">${l || "—"}</td>
       <td class="price">${fmtC(it.price_c)}</td></tr>`;
   }).join("");
   $("#empty").hidden = list.length > 0;
-  $("#count").textContent = `顯示 ${list.length} / ${DATA.items.length} 項`;
+  $("#count").textContent = L(`顯示 ${list.length} / ${DATA.items.length} 項`, `Showing ${list.length} / ${DATA.items.length}`);
   $("#note").innerHTML = "";
 }
 
 // ---------- 同系列並排比較 ----------
 function cellMods(it){
   const rs = rowsInScope(it);
-  if (!rs.length) return `<div class="en">所選部位沒有這顆</div>`;
+  if (!rs.length) return `<div class="en">${L("所選部位沒有這顆","Not available for this class")}</div>`;
   const gs = groupMods(rs);
-  return gs.slice(0, 2).map(g => `<div class="mod"><span class="${affCls(g.aff)}">[${g.aff}]</span> ${esc(g.mod)}</div>`).join("")
-    + (gs.length > 2 ? `<div class="en">還有 ${gs.length-2} 種，滑過查看</div>` : "");
+  return gs.slice(0, 2).map(g => `<div class="mod"><span class="${affCls(g.aff)}">[${affName(g.aff)}]</span> ${esc(modTxt(g.r))}</div>`).join("")
+    + (gs.length > 2 ? `<div class="en">${L(`還有 ${gs.length-2} 種，滑過查看`, `${gs.length-2} more, hover to see`)}</div>` : "");
 }
 function renderSeries(){
   $("#tbl").className = "series";
   const cols = ["lesser","normal","greater","perfect"];
-  $("#th").innerHTML = `<tr><th>系列</th>${cols.map(t => `<th>${TIER_NAME[t]}</th>`).join("")}</tr>`;
+  $("#th").innerHTML = `<tr><th>${L("系列","Family")}</th>${cols.map(t => `<th>${tierName(t)}</th>`).join("")}</tr>`;
   const fams = [...FAMS.entries()].filter(([b,v]) => v.length > 1 && v.some(it => matches(it)));
   $("#tb").innerHTML = fams.map(([b, v]) => {
-    const head = v.find(x => x.tier === "normal") || v[0];
-    return `<tr data-fam="${b}"><td class="fam"><img src="${imgOf(head)}" alt="" loading="lazy"><span class="nm">${esc(famName(b))}</span><div class="en">${esc(b.replace(/_/g," "))}</div></td>${cols.map(t => {
+    const head = famHead(b);
+    return `<tr data-fam="${b}"><td class="fam"><img src="${imgOf(head)}" alt="" loading="lazy"><span class="nm">${esc(nm(head))}</span><div class="en">${esc(nm2(head))}</div></td>${cols.map(t => {
       const it = v.find(x => x.tier === t);
-      if (!it) return `<td class="sc dim" data-t="${TIER_NAME[t]}">—</td>`;
+      if (!it) return `<td class="sc dim" data-t="${tierName(t)}">—</td>`;
       const on = matches(it), l = minLvl(it);
-      return `<td class="sc ${on ? "" : "dim"}" data-id="${it.id}" data-t="${TIER_NAME[t]}"><div class="price">${fmtC(it.price_c)}</div>${cellMods(it)}<div>${lvlTag(l)}</div></td>`;
+      return `<td class="sc ${on ? "" : "dim"}" data-id="${it.id}" data-t="${tierName(t)}"><div class="price">${fmtC(it.price_c)}</div>${cellMods(it)}<div>${lvlTag(l)}</div></td>`;
     }).join("")}</tr>`;
   }).join("");
   $("#empty").hidden = fams.length > 0;
-  $("#count").textContent = `顯示 ${fams.length} 個系列`;
-  $("#note").innerHTML = `同一系列的低階、一般、高階、完美放在同一列。變淡的格子是不符合目前篩選的等階。選了部位後，格子裡的數值就是該部位的數值。腐化精髓與合金沒有分等階，不列在這裡。點格子看詳情。`;
+  $("#count").textContent = L(`顯示 ${fams.length} 個系列`, `Showing ${fams.length} families`);
+  $("#note").innerHTML = L(`同一系列的低階、一般、高階、完美放在同一列。變淡的格子是不符合目前篩選的等階。選了部位後，格子裡的數值就是該部位的數值。腐化精髓與合金沒有分等階，不列在這裡。點格子看詳情。`,
+    `Each row is one essence family: Lesser, Normal, Greater and Perfect side by side. Faded cells don't match the current filters. Pick an item class to see the values for that class. Corrupted essences and alloys have no tiers and are not listed. Click a cell for details.`);
 }
 
 // ---------- 詞綴反查 ----------
@@ -350,26 +384,28 @@ function renderLookup(){
   const ts = [...MODIDX.values()].map(t => ({t, rows: lookupRows(t)}))
     .filter(x => x.rows.length && words.every(w => x.t.hay.includes(w)))
     .map(x => ({...x, n: new Set(x.rows.map(y => y.it.id)).size}))
-    .sort((a,b) => b.n - a.n || a.t.tpl.localeCompare(b.t.tpl, "zh-Hant"));
+    .sort((a,b) => b.n - a.n || tplTxt(a.t).localeCompare(tplTxt(b.t), L("zh-Hant","en")));
   if (!ts.some(x => x.t.k === state.tpl)) state.tpl = ts[0]?.t.k ?? null;
-  $("#lkList").innerHTML = ts.length ? ts.map(({t, n}) => `<button class="lki ${t.k === state.tpl ? "on" : ""}" data-k="${esc(t.k)}"><span class="${affCls(t.aff)}">[${t.aff}]</span><span>${esc(t.tpl)}</span><small>${n} 種</small></button>`).join("")
-    : `<div class="empty">沒有符合的詞綴</div>`;
+  $("#lkList").innerHTML = ts.length ? ts.map(({t, n}) => `<button class="lki ${t.k === state.tpl ? "on" : ""}" data-k="${esc(t.k)}"><span class="${affCls(t.aff)}">[${affName(t.aff)}]</span><span>${esc(tplTxt(t))}</span><small>${L(`${n} 種`, `${n}`)}</small></button>`).join("")
+    : `<div class="empty">${L("沒有符合的詞綴","No matching modifiers")}</div>`;
   $("#lkList").querySelectorAll(".lki").forEach(b => b.onclick = () => { state.tpl = b.dataset.k; renderLookup(); if (matchMedia("(max-width:760px)").matches) $("#lkRes").scrollIntoView({behavior:"smooth"}); });
-  $("#count").textContent = `${ts.length} 種詞綴`;
-  $("#note").innerHTML = `左邊選一種詞綴（數字不同但寫法相同的算同一種），右邊列出哪些精髓或合金能加上它、在哪些部位、數值與價格。搜尋框在這裡搜的是詞綴文字。`;
+  $("#count").textContent = L(`${ts.length} 種詞綴`, `${ts.length} modifiers`);
+  $("#note").innerHTML = L(`左邊選一種詞綴（數字不同但寫法相同的算同一種），右邊列出哪些精髓或合金能加上它、在哪些部位、數值與價格。搜尋框在這裡搜的是詞綴文字。`,
+    `Pick a modifier on the left (same wording with different numbers counts as one). The right side lists which essences or alloys add it, on which item classes, with values and prices. The search box searches modifier text here.`);
   const sel = ts.find(x => x.t.k === state.tpl);
-  if (!sel){ $("#lkRes").innerHTML = `<div class="empty">目前篩選下沒有詞綴，試試「清除篩選」</div>`; return; }
+  if (!sel){ $("#lkRes").innerHTML = `<div class="empty">${L("目前篩選下沒有詞綴，試試「清除篩選」","No modifiers under these filters — try Clear filters")}</div>`; return; }
   const g = new Map();
-  for (const {it, r} of sel.rows){ const k = it.id + "|" + r.mod; if (!g.has(k)) g.set(k, {it, mod:r.mod, en:r.en, lvl:+r.lvl || 0, slots:[]}); g.get(k).slots.push(r.slot); }
+  for (const {it, r} of sel.rows){ const k = it.id + "|" + r.mod; if (!g.has(k)) g.set(k, {it, r, lvl:+r.lvl || 0, slots:[]}); g.get(k).slots.push(r.slot); }
   const list = [...g.values()].sort((a,b) => FAM_ORDER[a.it.base]-FAM_ORDER[b.it.base] || TIER_ORDER[a.it.tier]-TIER_ORDER[b.it.tier] || a.lvl-b.lvl);
   const scoped = state.slot || state.group;
-  $("#lkRes").innerHTML = `<h3><span class="${affCls(sel.t.aff)}">[${sel.t.aff}]</span> ${esc(sel.t.tpl)}</h3><div class="en">${esc(sel.t.tplEn)}</div>
-    <div class="en" style="margin:4px 0 8px">${scoped ? `只列出${esc(state.slot || state.group)}的部位。` : ""}精髓與合金加的是工藝詞綴，一件物品只能有 1 條。</div>
-    <table class="lkt"><thead><tr><th></th><th>精髓／合金</th><th>數值</th><th>部位</th><th class="num">詞綴等級</th><th class="price">價格</th></tr></thead><tbody>${list.map(x => `<tr data-id="${x.it.id}">
+  const scopeName = state.slot ? slotName(state.slot) : groupName(state.group);
+  $("#lkRes").innerHTML = `<h3><span class="${affCls(sel.t.aff)}">[${affName(sel.t.aff)}]</span> ${esc(tplTxt(sel.t))}</h3><div class="en">${esc(LANG === "en" ? sel.t.tpl : sel.t.tplEn)}</div>
+    <div class="en" style="margin:4px 0 8px">${scoped ? L(`只列出${esc(scopeName)}的部位。`, `Only ${esc(scopeName)} shown. `) : ""}${L("精髓與合金加的是工藝詞綴，一件物品只能有 1 條。","Essence and alloy mods are crafted mods; an item can have only one.")}</div>
+    <table class="lkt"><thead><tr><th></th><th>${L("精髓／合金","Essence / Alloy")}</th><th>${L("數值","Value")}</th><th>${L("部位","Item classes")}</th><th class="num">${L("詞綴等級","Mod level")}</th><th class="price">${L("價格","Price")}</th></tr></thead><tbody>${list.map(x => `<tr data-id="${x.it.id}">
       <td class="ic"><img src="${imgOf(x.it)}" alt="" loading="lazy"></td>
-      <td><div class="nm">${esc(x.it.tw)}</div><span class="badge ${MECH_CLS[x.it.mech]}">${MECH_SHORT[x.it.mech]}</span><span class="badge">${TIER_NAME[x.it.tier]}</span><span class="mlv">${lvlTag(x.lvl)}</span></td>
-      <td class="mod">${esc(x.mod)}</td>
-      <td class="slots en">${x.slots.sort((a,b) => SLOT_ORDER.indexOf(a)-SLOT_ORDER.indexOf(b)).join("、")}</td>
+      <td><div class="nm">${esc(nm(x.it))}</div>${badges(x.it)}<span class="mlv">${lvlTag(x.lvl)}</span></td>
+      <td class="mod">${esc(modTxt(x.r))}</td>
+      <td class="slots en">${slotList(x.slots.sort((a,b) => SLOT_ORDER.indexOf(a)-SLOT_ORDER.indexOf(b)))}</td>
       <td class="num ${tooHigh(x.lvl) ? "hi" : ""}">${x.lvl || "—"}</td>
       <td class="price">${fmtC(x.it.price_c)}</td></tr>`).join("")}</tbody></table>`;
 }
@@ -379,7 +415,8 @@ function render(){
   const lk = state.view === "lookup";
   $("#sort").disabled = state.view !== "list";
   $("#tbl").hidden = lk; $("#lk").hidden = !lk;
-  $("#q").placeholder = lk ? "搜尋詞綴，例如：生命、抗性、攻擊速度、Life" : "搜尋名稱或詞綴（中英文皆可），例如：生命、抗性、Life";
+  $("#q").placeholder = lk ? L("搜尋詞綴，例如：生命、抗性、攻擊速度、Life", "Search modifiers, e.g. Life, Resistance, Attack Speed")
+                           : L("搜尋名稱或詞綴（中英文皆可），例如：生命、抗性、Life", "Search names or modifiers (English or Chinese), e.g. Life, Resistance");
   if (lk){ $("#empty").hidden = true; renderLookup(); }
   else if (state.view === "series") renderSeries();
   else renderList();
@@ -389,25 +426,26 @@ function chips(el, items, isOn, onClick, countOf){
   el.innerHTML = items.map(([k, label]) => {
     const on = isOn(k), n = countOf ? countOf(k) : null;
     const off = n === 0 && !on;
-    return `<button class="chip ${on?"on":""}" data-k="${k}" ${off?'disabled title="和目前其他篩選條件不會同時出現"':""}>${label}${n!=null?`<small>${n}</small>`:""}</button>`;
+    return `<button class="chip ${on?"on":""}" data-k="${k}" ${off?`disabled title="${esc(L("和目前其他篩選條件不會同時出現","Can't combine with the current filters"))}"`:""}>${label}${n!=null?`<small>${n}</small>`:""}</button>`;
   }).join(" ");
   el.querySelectorAll(".chip:not([disabled])").forEach(b => b.onclick = () => { onClick(b.dataset.k); drawControls(); render(); });
 }
 function drawControls(){
-  chips($("#views"), VIEWS, k => state.view === k, k => { state.view = k; });
+  chips($("#langs"), [["zh","中文"],["en","English"]], k => LANG === k, k => setLang(k));
+  chips($("#views"), VIEWS.map(v => [v[0], L(v[1], v[2])]), k => state.view === k, k => { state.view = k; });
   // 單選：再點一次已選的就取消
-  chips($("#groups"), [["", "全部"], ...Object.keys(GROUPS).map(g => [g, g])], k => (state.group||"") === k,
+  chips($("#groups"), [["", L("全部","All")], ...Object.keys(GROUPS).map(g => [g, groupName(g)])], k => (state.group||"") === k,
     k => { state.group = (!k || state.group === k) ? null : k; state.slot = null; },
     k => k ? countWith({group:k, slot:null}) : null);
-  const slotList = state.group ? GROUPS[state.group] : SLOT_ORDER;
-  chips($("#slots"), [["", "全部部位"], ...slotList.map(s => [s, s])], k => (state.slot||"") === k,
+  const sl = state.group ? GROUPS[state.group] : SLOT_ORDER;
+  chips($("#slots"), [["", L("全部部位","All classes")], ...sl.map(s => [s, slotName(s)])], k => (state.slot||"") === k,
     k => { if (!k || state.slot === k) state.slot = null; else { state.slot = k; state.group = SLOT_GROUP[k]; } },
     k => k ? countWith({slot:k}) : null);
   // 複選：點一下加入、再點一下取消
   const one = k => new Set([k]);
-  chips($("#mechs"), MECHS, k => state.mechs.has(k), k => toggle(state.mechs, k), k => countWith({mechs:one(k)}));
-  chips($("#tiers"), TIERS, k => state.tiers.has(k), k => toggle(state.tiers, k), k => countWith({tiers:one(k)}));
-  chips($("#affs"), [["pre","前綴"],["suf","後綴"]], k => state.affs.has(k), k => toggle(state.affs, k), k => countWith({affs:one(k)}));
+  chips($("#mechs"), MECHS.map(m => [m[0], L(m[1], m[2])]), k => state.mechs.has(k), k => toggle(state.mechs, k), k => countWith({mechs:one(k)}));
+  chips($("#tiers"), TIERS.map(t => [t[0], L(t[1], t[2])]), k => state.tiers.has(k), k => toggle(state.tiers, k), k => countWith({tiers:one(k)}));
+  chips($("#affs"), [["pre",L("前綴","Prefix")],["suf",L("後綴","Suffix")]], k => state.affs.has(k), k => toggle(state.affs, k), k => countWith({affs:one(k)}));
   document.documentElement.style.setProperty("--ctrlh", $("#controls").offsetHeight + "px");
 }
 function toggle(set, k){ set.has(k) ? set.delete(k) : set.add(k); }
@@ -423,11 +461,11 @@ function tipHTML(it){
   const scoped = state.slot || state.group;
   const lines = gs.map(g => {
     const hl = scoped && g.slots.some(s => inScope.has(s));
-    return `<div class="g ${hl?"hl":""}"><span class="${affCls(g.aff)}">[${g.aff}]</span> ${esc(g.mod)}<br><span class="s">${g.slots.join("、")}｜詞綴等級 ${g.lvl}</span></div>`;
+    return `<div class="g ${hl?"hl":""}"><span class="${affCls(g.aff)}">[${affName(g.aff)}]</span> ${esc(modTxt(g.r))}<br><span class="s">${slotList(g.slots)}｜${L("詞綴等級","Mod level")} ${g.lvl}</span></div>`;
   });
   const l = minLvl(it);
-  const lv = l ? `<div class="more ${tooHigh(l) ? "warn" : ""}">裝上後，裝備的穿戴需求大約會變成 Lv ${l}${tooHigh(l) ? `，比你的角色高 ${l - state.clvl} 級` : ""}（若底材本身需求更高，以底材為準）</div>` : "";
-  return `<h4>${esc(it.tw)}</h4><div class="en">${esc(it.en)}</div><div class="desc">${esc(it.desc)}</div>${lines.slice(0,14).join("")}${lines.length>14?`<div class="more">還有 ${lines.length-14} 種，點擊看完整列表</div>`:""}${lv}<div class="more">${TOUCH ? "再點一次，看預兆搭配、等級提醒與同系列比較" : "點擊看預兆搭配、等級提醒與同系列比較"}</div>`;
+  const lv = l ? `<div class="more ${tooHigh(l) ? "warn" : ""}">${L(`裝上後，需求等級可能變成 Lv ${reqA(l)}–${l}（官方未公布公式）${tooHigh(l) ? `；你目前 Lv ${state.clvl}，可能穿不上` : ""}`, `After crafting, the requirement may become Lv ${reqA(l)}–${l} (formula unconfirmed)${tooHigh(l) ? `; you are Lv ${state.clvl} and may not be able to equip it` : ""}`)}</div>` : "";
+  return `<h4>${esc(nm(it))}</h4><div class="en">${esc(nm2(it))}</div><div class="desc">${esc(L(it.desc, MECH_DESC_EN[it.mech]))}</div>${lines.slice(0,14).join("")}${lines.length>14?`<div class="more">${L(`還有 ${lines.length-14} 種，點擊看完整列表`, `${lines.length-14} more, click for the full list`)}</div>`:""}${lv}<div class="more">${TOUCH ? L("再點一次，看預兆搭配、等級提醒與同系列比較","Tap again for omens, level notes and tier comparison") : L("點擊看預兆搭配、等級提醒與同系列比較","Click for omens, level notes and tier comparison")}</div>`;
 }
 let TOUCH = matchMedia("(hover: none)").matches || matchMedia("(pointer: coarse)").matches;
 let tipFor = null;
@@ -462,33 +500,35 @@ function advice(it){
   const affs = new Set((rowsInScope(it).length ? rowsInScope(it) : it.rows).map(r => r.aff));
   const out = {how:[], omen:[], tips:[], warn:[]};
   if (it.mech === "upgrade"){
-    out.how.push("對<b>魔法物品</b>使用，升級成稀有物品，並保證多一條這顆精髓的詞綴；其餘詞綴隨機。");
-    out.how.push("等階越高（低階 → 一般 → 高階），數值越高，詞綴等級也越高（見下方「等級提醒」）。");
-    out.omen.push("<span class='warn'>結晶之兆對這類精髓無效。</span>預兆只對合金、完美精髓、腐化精髓生效。");
-    out.tips.push("先把白裝點成只有 1–2 條好詞的魔法物品，再用精髓升稀有，比直接點稀有穩定。");
-    out.tips.push("想要的詞綴在別的部位也有，就挑「這個部位才有」的精髓，避免和底材已有的詞衝突。");
-    out.tips.push("升級後通常還有空位，可以接著用崇高石補詞，或之後換成完美精髓重洗一條。");
+    out.how.push(L("對<b>魔法物品</b>使用，升級成稀有物品，並保證多一條這顆精髓的詞綴；其餘詞綴隨機。", "Use on a <b>Magic item</b>: it becomes Rare with this essence's modifier guaranteed; the rest is random."));
+    out.how.push(L("等階越高（低階 → 一般 → 高階），數值越高，詞綴等級也越高（見「等級提醒」）。", "Higher tiers (Lesser → Normal → Greater) give bigger values and higher modifier levels (see Level notes)."));
+    out.omen.push(L("<span class='warn'>結晶之兆對這類精髓無效。</span>預兆只對合金、完美精髓、腐化精髓生效。", "<span class='warn'>Crystallisation omens don't work with these.</span> They only affect Alloys, Perfect and Corrupted essences."));
+    out.tips.push(L("先把白裝點成只有 1–2 條好詞的魔法物品，再用精髓升稀有，比直接點稀有穩定。", "Make a Magic item with 1–2 good mods first, then essence it to Rare — more reliable than going straight to Rare."));
+    out.tips.push(L("想要的詞綴在別的部位也有，就挑「這個部位才有」的精髓，避免和底材已有的詞衝突。", "If the mod you want exists elsewhere too, prefer an essence whose mod is unique to this class, so it won't clash with existing mods."));
+    out.tips.push(L("升級後通常還有空位，可以接著用崇高石補詞，或之後換成完美精髓重洗一條。", "There are usually open slots afterwards: fill them with Exalted Orbs, or later swap one with a Perfect essence."));
+    out.tips.push(L("<b>練小號：</b>物品等級 ≤ 35 的裝備可以用升階鍛印（Sanguar Resin／Thread／Oil，1.0.0c 前叫 Crimson Copper／Leather／Silver）把一條詞綴升一階，再到瓦里克的重鑄台重鑄成破裂詞綴。升階後需求等級怎麼變、精髓詞綴能不能標鍛印，都<b>未確認</b>。",
+      "<b>Leveling alts:</b> on items of item level ≤ 35, the upgrading Forgemarks (Sanguar Resin / Thread / Oil, called Crimson Copper / Leather / Silver before 1.0.0c) raise one mod by a tier; then reforge at Varric's Reforging Bench into a fractured mod. How this affects the level requirement, and whether essence mods can be marked, is <b>unconfirmed</b>."));
   } else {
     out.how.push(it.mech === "fracture"
-      ? "對<b>稀有物品</b>使用：隨機移除一條詞綴，再加一條<b>破裂的工藝詞綴</b>（之後無法被移除）。"
-      : "對<b>稀有物品</b>使用：先隨機移除一條詞綴，再加一條這顆的必出詞綴。");
+      ? L("對<b>稀有物品</b>使用：隨機移除一條詞綴，再加一條<b>破裂的工藝詞綴</b>（之後無法被移除）。", "Use on a <b>Rare item</b>: removes a random mod and adds a <b>fractured crafted mod</b> (can't be removed later).")
+      : L("對<b>稀有物品</b>使用：先隨機移除一條詞綴，再加一條這顆的必出詞綴。", "Use on a <b>Rare item</b>: removes a random mod, then adds this one's guaranteed mod."));
     for (const a of ["前綴","後綴"]) if (affs.has(a)){
-      const o = OMEN[affKey(a)], p = DATA.omens[o.key];
-      out.omen.push(`<div class="omen"><b>${o.tw}</b><span class="en">${o.en}</span><span>${o.eff}</span><span style="margin-left:auto">${p!=null?fmtC(p).replace('<span class="ex">',' <span class="en">（').replace('</span>','）</span>'):""}</span></div>
-        <div style="margin:0 0 6px 4px">這顆加的是<span class="${affCls(a)}">${a}</span>：配「${o.tw}」只會移除${a}，另一側的詞綴就不會被洗掉。</div>`);
+      const o = OMEN[affKey(a)], p = DATA.omens[o.en];
+      out.omen.push(`<div class="omen"><b>${L(o.tw, o.en)}</b><span class="en">${L(o.en, o.tw)}</span><span>${L(...o.eff)}</span><span style="margin-left:auto">${p!=null?fmtC(p).replace('<span class="ex">',' <span class="en">（').replace('</span>','）</span>'):""}</span></div>
+        <div style="margin:0 0 6px 4px">${L(`這顆加的是<span class="${affCls(a)}">${a}</span>：配「${o.tw}」只會移除${a}，另一側的詞綴就不會被洗掉。`, `This adds a <span class="${affCls(a)}">${affName(a).toLowerCase()}</span>: with ${o.en} only ${affName(a).toLowerCase()}es can be removed, so the other side is safe.`)}</div>`);
     }
-    out.omen.push("預兆的中文說明寫「熔劑」，英文是 Alloy，就是這張表裡的<b>合金</b>；同樣適用於完美精髓與腐化精髓。");
-    out.tips.push("<b>讓結果確定：</b>先讓同一側只剩一條你願意丟掉的廢詞，再配對應的預兆，就一定洗掉那條。");
-    out.tips.push("如果同側有兩條以上可被洗掉的詞，結果是隨機的，先算好會丟掉好詞的機率再動手。");
-    out.warn.push("精髓與合金加的詞綴屬於<b>工藝詞綴</b>，一件物品只能有 1 條（阿斯特里德的創造力符文可多 1 條，但需要插槽）。物品已有工藝詞綴時就不能再用。");
+    out.omen.push(L("預兆的中文說明寫「熔劑」，英文是 Alloy，就是這張表裡的<b>合金</b>；同樣適用於完美精髓與腐化精髓。", "The omens work with Alloys, Perfect essences and Corrupted essences (the Chinese client calls Alloys 「熔劑」 in the omen text)."));
+    out.tips.push(L("<b>讓結果確定：</b>先讓同一側只剩一條你願意丟掉的廢詞，再配對應的預兆，就一定洗掉那條。", "<b>Make it deterministic:</b> leave only one unwanted mod on that side, then use the matching omen so exactly that one is removed."));
+    out.tips.push(L("如果同側有兩條以上可被洗掉的詞，結果是隨機的，先算好會丟掉好詞的機率再動手。", "With two or more removable mods on that side the result is random — work out the odds of losing a good mod first."));
+    out.warn.push(L("精髓與合金加的詞綴屬於<b>工藝詞綴</b>，一件物品只能有 1 條（阿斯特里德的創造力符文可多 1 條，但需要插槽）。物品已有工藝詞綴時就不能再用。", "Essence and alloy mods are <b>crafted mods</b>; an item can have only one (Astrid's Creativity rune allows one more but needs a socket). You can't use one if the item already has a crafted mod."));
   }
   if (it.mech === "fracture"){
-    out.warn.push("破裂後物品<b>不能再用鑄印／血印，也不能重鑄</b>，所以要放在最後一步。");
-    out.tips.push("建議順序：鑄印／血印 → 重鑄 → 裂痕精髓（配左旋結晶之兆）→ 掠奪催化劑補品質。");
-    out.tips.push("近戰 +3 項鍊：+20% 最大品質讓攻擊詞綴品質可到 34%，3 × 1.34 ≈ +4。每顆催化劑加多少品質尚未在遊戲中確認。");
+    out.warn.push(L("破裂後物品<b>不能再用鑄印／血印，也不能重鑄</b>，所以要放在最後一步。", "Once fractured, the item <b>can't take Forgemarks / Bloodmarks or be reforged</b>, so do this last."));
+    out.tips.push(L("建議順序：鑄印／血印 → 重鑄 → 裂痕精髓（配左旋結晶之兆）→ 掠奪催化劑補品質。", "Suggested order: Forgemarks / Bloodmarks → reforge → Essence of the Breach (with Sinistral Crystallisation) → Reaver Catalysts for quality."));
+    out.tips.push(L("近戰 +3 項鍊：+20% 最大品質讓攻擊詞綴品質可到 34%，3 × 1.34 ≈ +4。每顆催化劑加多少品質尚未在遊戲中確認。", "Melee +3 amulet: +20% max quality lets attack-mod quality reach 34%, so 3 × 1.34 ≈ +4. Quality per catalyst is not yet confirmed in game."));
   }
-  if (it.tier === "corrupted" && it.mech !== "fracture") out.tips.push("腐化精髓的詞綴通常是一般精髓點不到的特殊詞，價格波動大，購買前先看即時價。");
-  if (it.id === "Essence_of_Delirium") out.tips.push("胸甲：分配一個隨機核心天賦，結果隨機，適合賭運氣或找特定核心天賦的流派。");
+  if (it.tier === "corrupted" && it.mech !== "fracture") out.tips.push(L("腐化精髓的詞綴通常是一般精髓點不到的特殊詞，價格波動大，購買前先看即時價。", "Corrupted essence mods are special ones normal essences can't give; prices swing a lot, check live prices first."));
+  if (it.id === "Essence_of_Delirium") out.tips.push(L("胸甲：分配一個隨機核心天賦，結果隨機，適合賭運氣或找特定核心天賦的流派。", "Body armour: allocates a random Keystone — a gamble, useful if your build wants a specific Keystone."));
   return out;
 }
 // 等級提醒：詞綴等級（poe2db 的 Required Level）、穿戴需求、物品等級
@@ -496,51 +536,58 @@ function levelHTML(it){
   const rs = rowsInScope(it).length ? rowsInScope(it) : it.rows;
   const ls = [...new Set(rs.map(r => +r.lvl || 0))].sort((a,b) => a-b);
   const lo = ls[0], hi = ls[ls.length-1];
-  const where = state.slot || state.group;
-  const range = lo === hi ? `${lo}` : `${lo}–${hi}（依部位不同）`;
+  const where = state.slot ? slotName(state.slot) : state.group ? groupName(state.group) : "";
+  const range = lo === hi ? `${lo}` : L(`${lo}–${hi}（依部位不同）`, `${lo}–${hi} (varies by class)`);
+  const a = reqA(hi);
   const li = [];
   if (!hi){
-    li.push(`這顆的詞綴在資料上<b>沒有等級</b>（0），照理不會提高穿戴需求。`);
+    li.push(L(`這顆的詞綴在資料上<b>沒有等級</b>（0），照理不會提高需求等級。`, `This modifier has <b>no level</b> (0) in the data, so it shouldn't raise the requirement.`));
   } else {
-    li.push(`${where ? `在${esc(where)}，` : ""}這顆加上的詞綴等級是 <b>Lv ${range}</b>。`);
-    li.push(`<b>穿戴需求：</b>裝上後，裝備的需求等級大約會被拉到 <b>Lv ${hi}</b>${lo !== hi ? "（看你用在哪個部位）" : ""}；若底材本身需求比這更高，就以底材為準。<span class="en">依據：poe2db 這一欄寫的是 Required Level；官方論壇有玩家回報，一件需求 8 級的弩用了精髓後需求變成 36 級，和本表一般精髓的詞綴等級 36 相同。官方沒有公布換算公式，<b>未確認</b>是不是每件都剛好等於這個數字。</span>`);
-    if (state.clvl) li.push(tooHigh(hi)
-      ? `<span class="warn">你填的角色等級是 Lv ${state.clvl}，裝上後可能要到 Lv ${hi} 才能穿（差 ${hi - state.clvl} 級）。練等中的裝備建議改用低一階的精髓。</span>`
-      : `你填的角色等級是 Lv ${state.clvl}，用了之後仍穿得上。`);
-    li.push(`<b>物品等級：</b>建議底材的物品等級至少 ${hi}。物品等級比詞綴等級低時，精髓能不能用、會不會改加較低階的詞綴，官方沒有說明，第三方攻略的說法也不一致，<b>未確認</b>；用貴的精髓前，先在便宜的底材上試一次。`);
+    li.push(L(`${where ? `在${esc(where)}，` : ""}這顆加上的詞綴等級是 <b>Lv ${range}</b>。`, `${where ? `On ${esc(where)}, t` : "T"}he added modifier is <b>level ${range}</b>.`));
+    li.push(L(`<b>需求等級：</b>裝上後，裝備的需求等級可能被拉到 <b>Lv ${a}–${hi}</b>；若底材本身需求更高，以底材為準。<span class="en">官方沒有公布公式，有兩種說法：80% 規則（取詞綴等級的 80% 無條件捨去，算出 ${a}），或直接等於詞綴等級（${hi}）。唯一的玩家回報（需求 8 的弩用精髓後變 36）兩種都說得通，<b>未確認</b>。</span>`,
+      `<b>Level requirement:</b> after crafting, the item may require <b>Lv ${a}–${hi}</b>; if the base already requires more, the base wins. <span class="en">GGG hasn't published the formula. Two candidates: 80% of the modifier level, rounded down (${a}), or equal to the modifier level (${hi}). The only player report (a level-8 crossbow became level 36) fits both — <b>unconfirmed</b>.</span>`));
+    if (state.clvl) li.push(state.clvl >= hi
+      ? L(`你填的角色等級是 Lv ${state.clvl}，兩種算法都穿得上。`, `At Lv ${state.clvl} you can equip it either way.`)
+      : state.clvl < a
+        ? `<span class="warn">${L(`你填的角色等級是 Lv ${state.clvl}，兩種算法都穿不上（至少要 Lv ${a}）。練等中的裝備建議改用低一階的精髓。`, `At Lv ${state.clvl} you can't equip it either way (needs at least Lv ${a}). For leveling gear, use a lower tier.`)}</span>`
+        : `<span class="warn">${L(`你填的角色等級是 Lv ${state.clvl}：80% 規則下穿得上，但如果需求等於詞綴等級就要到 Lv ${hi}。`, `At Lv ${state.clvl}: fine under the 80% rule, but you'd need Lv ${hi} if the requirement equals the modifier level.`)}</span>`);
+    li.push(L(`<b>物品等級：</b>建議底材的物品等級至少 ${hi}。物品等級比詞綴等級低時，精髓能不能用、會不會改加較低階的詞綴，官方沒有說明，第三方攻略的說法也不一致，<b>未確認</b>；用貴的精髓前，先在便宜的底材上試一次。`,
+      `<b>Item level:</b> a base of item level ${hi}+ is recommended. Whether an essence works on lower item levels, or adds a lower tier instead, isn't documented and guides disagree — <b>unconfirmed</b>. Test on a cheap base before using an expensive essence.`));
   }
-  if (it.tier === "perfect") li.push(`完美精髓的詞綴等級是 57，用在練等裝上會讓你暫時穿不上，適合用在終局裝。`);
-  if (it.tier === "lesser") li.push(`低階精髓的詞綴等級只有 ${range}，適合練等時用，不太會卡穿戴需求。`);
+  if (it.tier === "perfect") li.push(L(`完美精髓的詞綴等級是 57，用在練等裝上會讓你暫時穿不上，適合用在終局裝。`, `Perfect essence mods are level 57 — fine for endgame gear, but they can lock leveling gear out of reach.`));
+  if (it.tier === "lesser") li.push(L(`低階精髓的詞綴等級只有 ${range}，適合練等時用，不太會卡需求等級。`, `Lesser essence mods are only level ${range}, good for leveling without raising the requirement much.`));
   return `<ul>${li.map(x => `<li>${x}</li>`).join("")}</ul>`;
 }
 function seriesHTML(it){
   const v = FAMS.get(it.base); if (!v || v.length < 2) return "";
   const slots = [...new Set(v.flatMap(x => x.rows.map(r => r.slot)))].sort((a,b) => SLOT_ORDER.indexOf(a)-SLOT_ORDER.indexOf(b));
   const scope = new Set(rowsInScope(it).map(r => r.slot)), scoped = state.slot || state.group;
-  const head = `<tr><th>部位</th>${v.map(x => `<th data-id="${x.id}" class="${x === it ? "cur" : ""}" title="切換到${esc(x.tw)}">${TIER_NAME[x.tier]}<div class="price" style="text-align:left">${fmtC(x.price_c)}</div></th>`).join("")}</tr>`;
-  const body = slots.map(s => `<tr class="${scoped && scope.has(s) ? "hl" : ""}"><td>${s}</td>${v.map(x => {
+  const head = `<tr><th>${L("部位","Class")}</th>${v.map(x => `<th data-id="${x.id}" class="${x === it ? "cur" : ""}" title="${esc(nm(x))}">${tierName(x.tier)}<div class="price" style="text-align:left">${fmtC(x.price_c)}</div></th>`).join("")}</tr>`;
+  const body = slots.map(s => `<tr class="${scoped && scope.has(s) ? "hl" : ""}"><td>${slotName(s)}</td>${v.map(x => {
     const rs = x.rows.filter(r => r.slot === s);
-    return `<td class="${x === it ? "cur" : ""}">${rs.length ? rs.map(r => `<span class="${affCls(r.aff)}">[${r.aff}]</span> ${esc(r.mod)} ${lvlTag(+r.lvl || 0)}`).join("<br>") : `<span class="en">—</span>`}</td>`;
+    return `<td class="${x === it ? "cur" : ""}">${rs.length ? rs.map(r => `<span class="${affCls(r.aff)}">[${affName(r.aff)}]</span> ${esc(modTxt(r))} ${lvlTag(+r.lvl || 0)}`).join("<br>") : `<span class="en">—</span>`}</td>`;
   }).join("")}</tr>`).join("");
-  return `<div class="sec"><h3>同系列並排比較（${esc(famName(it.base))}）</h3><div class="en" style="margin-bottom:4px">點上面的等階可以切換；「—」表示這一階不能用在該部位。</div><div class="scroll"><table class="eff cmp"><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
+  return `<div class="sec"><h3>${L("同系列並排比較","Tier comparison")}（${esc(nm(famHead(it.base)))}）</h3><div class="en" style="margin-bottom:4px">${L("點上面的等階可以切換；「—」表示這一階不能用在該部位。","Click a tier header to switch; “—” means that tier can't be used on that class.")}</div><div class="scroll"><table class="eff cmp"><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
 }
+let modalId = null;
 function openModal(it){
+  modalId = it.id;
   const scopeSlots = new Set(rowsInScope(it).map(r => r.slot));
   const scoped = state.slot || state.group;
   const a = advice(it);
-  const rows = it.rows.map(r => `<tr class="${scoped && scopeSlots.has(r.slot) ? "hl" : ""}"><td>${r.slot}</td><td><span class="${affCls(r.aff)}">${r.aff}</span></td><td>${esc(r.mod)}<a class="tpl" data-tpl="${esc(tplKey(r))}" href="#">查哪些也有這條</a><div class="en">${esc(r.en)}</div></td><td class="num ${tooHigh(+r.lvl) ? "hi" : ""}">${r.lvl}</td></tr>`).join("");
-  $("#mbox").innerHTML = `<button class="close" aria-label="關閉">×</button>
-    <div class="mhead"><img src="${imgOf(it)}" alt="" loading="lazy"><div><h2>${esc(it.tw)}</h2><div class="en">${esc(it.en)}</div>
-      <div><span class="badge ${MECH_CLS[it.mech]}">${MECH_SHORT[it.mech]}</span><span class="badge">${TIER_NAME[it.tier]}</span></div></div>
+  const rows = it.rows.map(r => `<tr class="${scoped && scopeSlots.has(r.slot) ? "hl" : ""}"><td>${slotName(r.slot)}</td><td><span class="${affCls(r.aff)}">${affName(r.aff)}</span></td><td>${esc(modTxt(r))}<a class="tpl" data-tpl="${esc(tplKey(r))}" href="#">${L("查哪些也有這條","Find others with this")}</a><div class="en">${esc(LANG === "en" ? r.mod : r.en)}</div></td><td class="num ${tooHigh(+r.lvl) ? "hi" : ""}">${r.lvl}</td></tr>`).join("");
+  $("#mbox").innerHTML = `<button class="close" aria-label="${L("關閉","Close")}">×</button>
+    <div class="mhead"><img src="${imgOf(it)}" alt="" loading="lazy"><div><h2>${esc(nm(it))}</h2><div class="en">${esc(nm2(it))}</div>
+      <div>${badges(it)}</div></div>
       <div class="price" style="margin-left:auto;font-size:16px">${fmtC(it.price_c)}</div></div>
-    <div class="sec"><h3>作用</h3><ul>${a.how.map(x=>`<li>${x}</li>`).join("")}</ul></div>
-    <div class="sec"><h3>等級提醒</h3>${levelHTML(it)}</div>
-    <div class="sec"><h3>可搭配的預兆</h3>${a.omen.join("")}</div>
-    <div class="sec"><h3>推薦做法</h3><ul>${a.tips.map(x=>`<li>${x}</li>`).join("")}</ul></div>
-    ${a.warn.length?`<div class="sec"><h3>注意</h3><ul>${a.warn.map(x=>`<li class="warn">${x}</li>`).join("")}</ul></div>`:""}
+    <div class="sec"><h3>${L("作用","What it does")}</h3><ul>${a.how.map(x=>`<li>${x}</li>`).join("")}</ul></div>
+    <div class="sec"><h3>${L("等級提醒","Level notes")}</h3>${levelHTML(it)}</div>
+    <div class="sec"><h3>${L("可搭配的預兆","Omens")}</h3>${a.omen.join("")}</div>
+    <div class="sec"><h3>${L("推薦做法","Tips")}</h3><ul>${a.tips.map(x=>`<li>${x}</li>`).join("")}</ul></div>
+    ${a.warn.length?`<div class="sec"><h3>${L("注意","Caution")}</h3><ul>${a.warn.map(x=>`<li class="warn">${x}</li>`).join("")}</ul></div>`:""}
     ${seriesHTML(it)}
-    <div class="sec"><h3>各部位效果（${it.rows.length}）</h3><div class="scroll"><table class="eff"><thead><tr><th>部位</th><th>類型</th><th>詞綴</th><th class="num">詞綴等級</th></tr></thead><tbody>${rows}</tbody></table></div></div>
-    <div class="sec en">資料：<a href="https://poe2db.tw/tw/${it.id}" target="_blank" rel="noopener">poe2db.tw/tw/${it.id}</a></div>`;
+    <div class="sec"><h3>${L("各部位效果","Effects by class")}（${it.rows.length}）</h3><div class="scroll"><table class="eff"><thead><tr><th>${L("部位","Class")}</th><th>${L("類型","Type")}</th><th>${L("詞綴","Modifier")}</th><th class="num">${L("詞綴等級","Mod level")}</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <div class="sec en">${L("資料","Data")}：<a href="https://poe2db.tw/${L("tw","us")}/${it.id}" target="_blank" rel="noopener">poe2db.tw/${L("tw","us")}/${it.id}</a></div>`;
   $("#modal").style.display = "flex";
   $("#mbox .close").onclick = closeModal;
   $("#mbox").querySelectorAll("table.cmp th[data-id]").forEach(th => th.onclick = () => { openModal(byId(th.dataset.id)); $("#modal").scrollTop = 0; });
@@ -550,7 +597,7 @@ function openModal(it){
     drawControls(); render(); scrollTo({top:0});
   });
 }
-function closeModal(){ $("#modal").style.display = "none"; }
+function closeModal(){ $("#modal").style.display = "none"; modalId = null; }
 $("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
 addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
 
@@ -568,11 +615,29 @@ $("#reset").onclick = () => { Object.assign(state, {q:"", group:null, slot:null,
 addEventListener("resize", () => document.documentElement.style.setProperty("--ctrlh", $("#controls").offsetHeight + "px"));
 
 const pricedAt = new Date(DATA.priced_at);
-const pricedTxt = isNaN(pricedAt) ? DATA.priced_at : pricedAt.toLocaleString("zh-TW", {hour12:false, year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit"});
 const staleDays = isNaN(pricedAt) ? 0 : (Date.now() - pricedAt) / 864e5;
-$("#meta").innerHTML = `${DATA.items.length} 種（精髓 ${DATA.items.filter(x=>x.kind==="essence").length}、合金 ${DATA.items.filter(x=>x.kind==="alloy").length}）｜價格更新於 ${esc(pricedTxt)}，1 D = ${DATA.d_in_c} C，1 C ≈ ${EX_PER_C.toFixed(1)} EX${staleDays > 3 ? `<span class="stale">價格已 ${Math.floor(staleDays)} 天沒更新</span>` : ""}`;
-$("#foot").innerHTML = `資料來源：詞綴與圖示取自 poe2db.tw（繁中／英文）；價格取自 poe.ninja，每天自動更新一次（更新於 ${esc(pricedTxt)}）。價格會變動，購買前請看即時價。「詞綴等級」是 poe2db 標示的 Required Level；裝上後穿戴需求的換算與物品等級限制官方未公布，表上標「未確認」的地方請自行在遊戲中確認。角色等級只存在你自己的瀏覽器裡。`;
-drawControls(); render();
+function applyStatic(){
+  document.documentElement.lang = L("zh-Hant", "en");
+  document.title = L(...UI.title);
+  $("#title").textContent = L(...UI.title);
+  document.querySelectorAll("[data-i]").forEach(el => el.textContent = L(...UI[el.dataset.i]));
+  $("#reset").textContent = L(...UI.reset);
+  $("#empty").textContent = L(...UI.empty);
+  $("#clvl").placeholder = L(...UI.clvlPh);
+  const sv = state.sort; $("#sort").innerHTML = SORTS.map(s => `<option value="${s[0]}">${L(s[1], s[2])}</option>`).join(""); $("#sort").value = sv;
+  const pricedTxt = isNaN(pricedAt) ? DATA.priced_at : pricedAt.toLocaleString(L("zh-TW","en-GB"), {hour12:false, year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit"});
+  const ne = DATA.items.filter(x=>x.kind==="essence").length, na = DATA.items.filter(x=>x.kind==="alloy").length;
+  $("#meta").innerHTML = L(`${DATA.items.length} 種（精髓 ${ne}、合金 ${na}）｜價格更新於 ${esc(pricedTxt)}，1 D = ${DATA.d_in_c} C，1 C ≈ ${EX_PER_C.toFixed(1)} EX`, `${DATA.items.length} items (${ne} essences, ${na} alloys) · prices updated ${esc(pricedTxt)}, 1 D = ${DATA.d_in_c} C, 1 C ≈ ${EX_PER_C.toFixed(1)} EX`)
+    + (staleDays > 3 ? `<span class="stale">${L(`價格已 ${Math.floor(staleDays)} 天沒更新`, `prices are ${Math.floor(staleDays)} days old`)}</span>` : "");
+  $("#foot").innerHTML = L(`資料來源：詞綴與圖示取自 poe2db.tw（繁中／英文）；價格取自 poe.ninja，每天自動更新一次（更新於 ${esc(pricedTxt)}）。價格會變動，購買前請看即時價。「詞綴等級」是 poe2db 標示的 Required Level；裝上後需求等級的公式與物品等級限制官方未公布，標「未確認」的地方請自行在遊戲中確認。角色等級和語言設定只存在你自己的瀏覽器裡。`,
+    `Sources: modifiers and icons from poe2db.tw (English / Traditional Chinese); prices from poe.ninja, updated daily (last ${esc(pricedTxt)}). Prices change — check live prices before buying. “Mod level” is poe2db's Required Level; the level-requirement formula and item-level limits are not published by GGG, so anything marked “unconfirmed” should be checked in game. Your character level and language are stored only in your own browser.`);
+}
+function setLang(k){
+  LANG = k; if (LS) LS.setItem("poe2ess.lang", k);
+  applyStatic();
+  if (modalId) openModal(byId(modalId));
+}
+applyStatic(); drawControls(); render();
 </script>
 </body>
 </html>

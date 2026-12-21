@@ -118,8 +118,8 @@ def main():
         tier, mech = classify(i, kind, pt["desc"])
         rows = []
         for n, (slot, mod, aff, lvl) in enumerate(pt["rows"]):
-            en = pu["rows"][n][1] if n < len(pu["rows"]) else ""
-            rows.append({"slot": slot, "mod": mod, "aff": aff, "lvl": lvl, "en": en})
+            ru = pu["rows"][n] if n < len(pu["rows"]) else ["", ""]
+            rows.append({"slot": slot, "slot_en": ru[0], "mod": mod, "aff": aff, "lvl": lvl, "en": ru[1]})
         icon_url = (us.get(i) or {}).get("icon") or pu["icon"]
         icon_path = ICONS / f"{i}.webp"
         if not icon_path.exists() and icon_url:
