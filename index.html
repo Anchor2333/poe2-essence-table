@@ -62,6 +62,20 @@ b.n{color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
 .seg button:hover{color:var(--text)}
 .seg button.on{background:var(--gold-bg);color:var(--gold2)}
 .affrow{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+/* 圖示檢視：像遊戲裡的精髓倉庫，位置固定，不符合的變淡 */
+#grid .gsec{margin:2px 0 18px}
+#grid .gh{color:var(--faint);font-size:12px;font-weight:650;margin:0 0 6px}
+#grid .fams{display:grid;grid-template-columns:repeat(auto-fill,244px);gap:6px 26px}
+#grid .fam4{display:grid;grid-template-columns:repeat(4,58px);gap:4px}
+#grid .flow{display:flex;flex-wrap:wrap;gap:4px}
+.tile{position:relative;width:58px;height:58px;background:var(--panel);border:1px solid var(--line2);border-radius:6px;display:grid;place-items:center;cursor:pointer;transition:opacity .12s}
+.tile img{width:46px;height:46px;display:block}
+.tile .tp{position:absolute;right:3px;bottom:1px;font-size:10.5px;font-weight:750;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000,0 0 1px #000;font-variant-numeric:tabular-nums;pointer-events:none}
+.tile:hover{border-color:var(--gold);background:var(--panel2)}
+.tile.dim{opacity:.16;filter:grayscale(1)}
+.tile.dim:hover{opacity:.55}
+.tile.void{background:none;border:1px dashed var(--line);cursor:default}
+.tile.hi{border-color:var(--red)}
 /* 欄寬固定：換篩選時同一種資訊留在同一個位置（電腦版） */
 @media (min-width: 901px){
   table.list,table.lkt,table.series{table-layout:fixed}
@@ -291,6 +305,7 @@ footer{color:var(--faint);font-size:12px;padding:18px 20px 30px;border-top:1px s
     <div id="note" class="note"></div>
     <table id="tbl"><thead id="th"></thead><tbody id="tb"></tbody></table>
     <div class="empty" id="empty" hidden></div>
+    <div id="grid" hidden></div>
     <div class="lkwrap" id="lk" hidden><div id="lkList"></div><div id="lkRes"></div></div>
   </main>
 </div>
@@ -334,7 +349,7 @@ const MECHS = [
 const mechShort = m => { const x = MECHS.find(y => y[0] === m); return L(x[1], x[2]); };
 const MECH_DESC_EN = {upgrade:"Upgrades a Magic item to Rare, adding a guaranteed modifier", reroll:"Removes a random modifier and adds a guaranteed modifier to a Rare item", fracture:"Removes a random modifier and adds a guaranteed fractured crafted modifier to a Rare item"};
 const MECH_CLS = {upgrade:"p-up", reroll:"p-rr", fracture:"p-fr"};
-const VIEWS = [["list","清單","List"],["series","等階比較","Compare tiers"],["lookup","詞綴反查","By modifier"]];
+const VIEWS = [["list","清單","List"],["grid","圖示","Icons"],["series","等階比較","Compare tiers"],["lookup","詞綴反查","By modifier"]];
 const OMEN = {
   pre: {tw:"左旋結晶之兆", en:"Omen of Sinistral Crystallisation", eff:["只移除前綴","removes only prefixes"]},
   suf: {tw:"右旋結晶之兆", en:"Omen of Dextral Crystallisation", eff:["只移除後綴","removes only suffixes"]}
@@ -457,6 +472,29 @@ function renderList(){
   $("#note").innerHTML = "";
 }
 
+// ---------- 圖示 ----------
+const shortC = c => c == null ? "" : (c >= 100 ? Math.round(c) : c >= 10 ? c.toFixed(1) : c.toFixed(2)) + "C";
+function renderGrid(){
+  const cols = ["lesser","normal","greater","perfect"];
+  let n = 0;
+  const tile = it => {
+    if (!it) return `<span class="tile void"></span>`;
+    const on = matches(it); if (on) n++;
+    const l = minLvl(it);
+    return `<span class="tile ${on ? "" : "dim"} ${on && tooHigh(l) ? "hi" : ""}" data-id="${it.id}"><img src="${imgOf(it)}" alt="${esc(nm(it))}" loading="lazy"><span class="tp">${shortC(it.price_c)}</span></span>`;
+  };
+  const tiered = [...FAMS.values()].filter(v => v.some(it => cols.includes(it.tier)));
+  const rest = TIERS.map(t => t[0]).filter(t => !cols.includes(t))
+    .map(t => [t, DATA.items.filter(it => it.tier === t && !tiered.some(v => v.includes(it)))]).filter(x => x[1].length);
+  $("#grid").innerHTML = `<div class="gsec"><div class="gh">${L("精髓　低階 → 一般 → 高階 → 完美","Essences — Lesser → Normal → Greater → Perfect")}</div><div class="fams">${
+    tiered.map(v => `<div class="fam4">${cols.map(t => tile(v.find(x => x.tier === t))).join("")}</div>`).join("")}</div></div>`
+    + rest.map(([t, v]) => `<div class="gsec"><div class="gh">${tierName(t)}</div><div class="flow">${v.map(tile).join("")}</div></div>`).join("");
+  $("#empty").hidden = n > 0;
+  total(n, DATA.items.length, L("項", "items"));
+  $("#note").innerHTML = TOUCH ? L("點一下圖示看效果，再點一下看詳情。變淡的是不符合篩選的。右下角是價格（C）。","Tap an icon for its effect, tap again for details. Faded icons don't match your filters. Price (C) at the bottom right.")
+    : L("滑鼠移到圖示上看效果，點擊看詳情。變淡的是不符合篩選的。右下角是價格（C）。","Hover an icon for its effect, click for details. Faded icons don't match your filters. Price (C) at the bottom right.");
+}
+
 // ---------- 等階比較 ----------
 function cellMods(it){
   const rs = rowsInScope(it);
@@ -524,10 +562,12 @@ function render(){
   hideTip();
   const lk = state.view === "lookup";
   $("#sort").hidden = state.view !== "list";
-  $("#tbl").hidden = lk; $("#lk").hidden = !lk;
+  const gv = state.view === "grid";
+  $("#tbl").hidden = lk || gv; $("#lk").hidden = !lk; $("#grid").hidden = !gv;
   $("#q").placeholder = lk ? L("搜尋詞綴：生命、抗性、攻擊速度…", "Search modifiers: Life, Resistance…")
                            : L("搜尋名稱或詞綴：生命、抗性、Life…", "Search names or modifiers: Life, Resistance…");
   if (lk){ $("#empty").hidden = true; renderLookup(); }
+  else if (gv) renderGrid();
   else if (state.view === "series") renderSeries();
   else renderList();
   drawActive();
@@ -656,7 +696,7 @@ function bindRows(root){
     hideTip(); openModal(byId(el.dataset.id));
   });
 }
-bindRows($("#tb")); bindRows($("#lkRes"));
+bindRows($("#tb")); bindRows($("#lkRes")); bindRows($("#grid"));
 tip.addEventListener("click", () => { if (TOUCH && tipFor) { const id = tipFor; hideTip(); openModal(byId(id)); } });
 document.addEventListener("click", e => { if (TOUCH && tipFor && !e.target.closest("#tb, #lkRes, #tip")) hideTip(); });
 
