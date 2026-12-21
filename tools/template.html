@@ -62,6 +62,32 @@ b.n{color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
 .seg button:hover{color:var(--text)}
 .seg button.on{background:var(--gold-bg);color:var(--gold2)}
 .affrow{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+/* 每個篩選分類一個顏色：標題色條、勾選框、選中文字、上方的條件標籤都用同一色 */
+#smechs,.tag.c-mech{--ac:#ffd479}
+#saffs,.tag.c-aff{--ac:#7fd1b9}
+#stiers,.tag.c-tier{--ac:#b5a3ff}
+#sgroups,.tag.c-slot{--ac:#ff9f6e}
+#sme,.tag.c-me{--ac:#9dbcff}
+.tag.c-q{--ac:var(--gold2)}
+.blk .sec-h{color:var(--ac,var(--text))}
+.blk .sec-h::before{content:"";width:3px;height:12px;border-radius:2px;background:var(--ac,var(--gold));align-self:center;margin-right:-2px}
+.blk .opt.on .box{border-color:var(--ac,var(--gold));background:var(--ac,var(--gold))}
+.blk .opt.on .k{color:var(--ac,var(--gold2))}
+.c-up{color:var(--up)} .c-rr{color:var(--rr)} .c-fr{color:var(--fr)}
+/* 裝備大類各一色 */
+.grp[data-g="武器"]{--gc:#ff9f6e} .grp[data-g="防具"]{--gc:#8fb6ff} .grp[data-g="飾品"]{--gc:#e9c57d} .grp[data-g="其他"]{--gc:#9fd88a}
+.grp>.opt .k{color:var(--gc)}
+.grp>.opt.on .box{border-color:var(--gc);background:var(--gc)}
+.grp>.opt.on .k{color:var(--gc)}
+.grp .sl{border-left:2px solid color-mix(in srgb, var(--gc) 55%, transparent)}
+.grp .sl:hover:not(:disabled){border-color:var(--gc)}
+.grp .sl.on{background:color-mix(in srgb, var(--gc) 20%, transparent);border-color:var(--gc);color:#fff}
+.grp .sl.on i{color:#fff}
+.hand{display:contents}
+.hand>b{grid-column:1 / -1;font-size:11.5px;font-weight:650;color:var(--faint);margin:2px 0 -1px 2px;letter-spacing:.04em}
+.hand+.hand>b{margin-top:6px}
+#active .tag{color:var(--ac,var(--gold2));border-color:color-mix(in srgb, var(--ac,var(--gold)) 45%, transparent);background:color-mix(in srgb, var(--ac,var(--gold)) 13%, transparent)}
+#active .tag::after{color:var(--ac,var(--gold))}
 /* 圖示檢視：像遊戲裡的精髓倉庫，位置固定，不符合的變淡 */
 #grid .gsec{margin:2px 0 18px}
 #grid .gh{color:var(--faint);font-size:12px;font-weight:650;margin:0 0 6px}
@@ -92,22 +118,25 @@ b.n{color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
 }
 /* 篩選放上方（電腦版） */
 @media (min-width: 901px){
-  .layout.top{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
-  .layout.top aside{position:static;height:auto;overflow:visible;border-right:0;border-bottom:1px solid var(--line);padding:12px 20px 4px;
+  .layout.ftop{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+  .layout.ftop aside{position:static;height:auto;overflow:visible;border-right:0;border-bottom:1px solid var(--line);padding:12px 20px 4px;
     display:grid;grid-template-columns:minmax(250px,1.3fr) minmax(150px,.7fr) minmax(220px,1fr) minmax(190px,.9fr);gap:0 28px;align-items:start}
-  .layout.top #sdyn{display:contents}
-  .layout.top .fhead,.layout.top #sgroups{grid-column:1 / -1}
-  .layout.top .blk{border-bottom:0;padding:10px 0 8px}
-  .layout.top .blk:first-child{padding-top:10px}
-  .layout.top .affrow{grid-template-columns:1fr}
-  .layout.top #stiers .tl{display:grid;grid-template-columns:1fr 1fr;gap:0 6px}
-  .layout.top #sgroups{border-top:1px solid var(--line);padding-top:10px}
-  .layout.top #sme{order:1}
-  .layout.top #sgroups{order:2}
-  .layout.top .grp{display:flex;align-items:flex-start;gap:8px;margin-bottom:4px}
-  .layout.top .grp>.opt{width:120px;flex:none}
-  .layout.top .grp .slots{flex:1;display:flex;flex-wrap:wrap;margin:0;gap:4px}
-  .layout.top .grp .sl{min-width:74px}
+  .layout.ftop #sdyn{display:contents}
+  .layout.ftop .fhead,.layout.ftop #sgroups{grid-column:1 / -1}
+  .layout.ftop .blk{border-bottom:0;padding:10px 0 8px}
+  .layout.ftop .blk:first-child{padding-top:10px}
+  .layout.ftop .affrow{grid-template-columns:1fr}
+  .layout.ftop #stiers .tl{display:grid;grid-template-columns:1fr 1fr;gap:0 6px}
+  .layout.ftop #sgroups{border-top:1px solid var(--line);padding-top:10px}
+  .layout.ftop #sme{order:1}
+  .layout.ftop #sgroups{order:2}
+  .layout.ftop .grp{display:flex;align-items:flex-start;gap:8px;margin-bottom:4px}
+  .layout.ftop .grp>.opt{width:120px;flex:none}
+  .layout.ftop .grp .slots{flex:1;display:flex;flex-wrap:wrap;margin:0;gap:4px}
+  .layout.ftop .grp .sl{min-width:74px}
+  .layout.ftop .hand{display:flex;flex-wrap:wrap;gap:4px;width:100%;align-items:center}
+  .layout.ftop .hand>b{margin:0 4px 0 0;width:30px}
+  .layout.ftop .hand+.hand>b{margin-top:0}
 }
 aside{background:var(--side);border-right:1px solid var(--line);padding:14px 14px 40px;position:sticky;top:var(--toph,58px);height:calc(100vh - var(--toph,58px));overflow:auto}
 .blk{padding:12px 0;border-bottom:1px solid var(--line)}
@@ -327,7 +356,7 @@ const L = (zh, en) => LANG === "en" ? en : zh;
 const SORTS = [["tier","種類與等階","Type & tier"],["price","價格低→高","Price ↑"],["price-d","價格高→低","Price ↓"],["lvl","需求等級","Req. level"],["name","名稱","Name"]];
 
 const GROUPS = {
-  "武器": ["單手劍","單手斧","單手錘","匕首","鏈錘","雙手劍","雙手斧","雙手錘","長矛","細杖","弓","十字弓","魔符","權杖","法杖","長杖"],
+  "武器": ["單手劍","單手斧","單手錘","匕首","鏈錘","長矛","法杖","權杖","雙手劍","雙手斧","雙手錘","細杖","魔符","弓","十字弓","長杖"],
   "防具": ["頭部","胸甲","手套","鞋子","塔盾","輕盾","圓盾","紋章盾","法器"],
   "飾品": ["戒指","項鍊","腰帶"],
   "其他": ["箭袋","陷阱"]
@@ -337,6 +366,9 @@ const SLOT_EN = {}; for (const it of DATA.items) for (const r of it.rows) if (r.
 const slotName = s => LANG === "en" ? (SLOT_EN[s] || s) : s;
 const groupName = g => LANG === "en" ? (GROUP_EN[g] || g) : g;
 const slotList = ss => ss.map(slotName).join(L("、", ", "));
+// 武器再分單手、雙手（細杖＝Quarterstaff、魔符＝Talisman、長杖＝Staff 都是雙手；法杖＝Wand、權杖＝Sceptre 是單手）
+const HANDS = [["單手","One-handed",["單手劍","單手斧","單手錘","匕首","鏈錘","長矛","法杖","權杖"]],
+               ["雙手","Two-handed",["雙手劍","雙手斧","雙手錘","細杖","魔符","弓","十字弓","長杖"]]];
 const SLOT_GROUP = {}; for (const [g, ss] of Object.entries(GROUPS)) for (const s of ss) SLOT_GROUP[s] = g;
 const SLOT_ORDER = Object.values(GROUPS).flat();
 const TIERS = [["lesser","低階","Lesser"],["normal","一般","Normal"],["greater","高階","Greater"],["perfect","完美","Perfect"],["corrupted","腐化","Corrupted"],["alloy","合金","Alloy"]];
@@ -589,12 +621,13 @@ function opt(k, label, desc, on, n, radio){
 function drawSide(){
   const one = k => new Set([k]);
   const groups = Object.keys(GROUPS).map(g => {
-    const slots = GROUPS[g].map(s => { const n = countWith({slot:s}); const on = state.slot === s; return `<button class="sl ${on ? "on" : ""}" data-slot="${s}" ${n === 0 && !on ? "disabled" : ""} title="${esc(slotName(s))}"><span>${esc(slotName(s))}</span><i>${n}</i></button>`; }).join("");
-    return `<div class="grp">` + opt(g, groupName(g), "", state.group === g && !state.slot, countWith({group:g, slot:null}), true).replace('class="opt', 'data-group="1" class="opt') + `<div class="slots">${slots}</div></div>`;
+    const sl = s => { const n = countWith({slot:s}); const on = state.slot === s; return `<button class="sl ${on ? "on" : ""}" data-slot="${s}" ${n === 0 && !on ? "disabled" : ""} title="${esc(slotName(s))}"><span>${esc(slotName(s))}</span><i>${n}</i></button>`; };
+    const slots = g === "武器" ? HANDS.map(h => `<div class="hand"><b>${L(h[0], h[1])}</b>${h[2].map(sl).join("")}</div>`).join("") : GROUPS[g].map(sl).join("");
+    return `<div class="grp" data-g="${g}">` + opt(g, groupName(g), "", state.group === g && !state.slot, countWith({group:g, slot:null}), true).replace('class="opt', 'data-group="1" class="opt') + `<div class="slots">${slots}</div></div>`;
   }).join("");
   if (!$("#sme") || $("#side").dataset.lang !== LANG) drawMe();
   $("#sdyn").innerHTML = `
-    <div class="blk" id="smechs"><div class="sec-h">${L("作用方式","Mechanic")}</div>${MECHS.map(m => opt(m[0], L(m[1], m[2]), L(m[3], m[4]), state.mechs.has(m[0]), countWith({mechs:one(m[0])}))).join("")}</div>
+    <div class="blk" id="smechs"><div class="sec-h">${L("作用方式","Mechanic")}</div>${MECHS.map(m => opt(m[0], `<span class="c-${({upgrade:"up",reroll:"rr",fracture:"fr"})[m[0]]}">${L(m[1], m[2])}</span>`, L(m[3], m[4]), state.mechs.has(m[0]), countWith({mechs:one(m[0])}))).join("")}</div>
     <div class="blk" id="saffs"><div class="sec-h">${L("新增的詞綴","Adds a")}</div><div class="affrow">${[["pre",L("前綴","Prefix")],["suf",L("後綴","Suffix")]].map(a => opt(a[0], `<span class="${a[0]}">${a[1]}</span>`, "", state.affs.has(a[0]), countWith({affs:one(a[0])}))).join("")}</div></div>
     <div class="blk" id="stiers"><div class="sec-h">${L("等階","Tier")}</div><div class="tl">${TIERS.map(t => opt(t[0], L(t[1], t[2]), "", state.tiers.has(t[0]), countWith({tiers:one(t[0])}))).join("")}</div></div>
     <div class="blk" id="sgroups"><div class="sec-h">${L("裝備部位","Item class")}</div>${groups}</div>`;
@@ -630,25 +663,25 @@ function drawMe(){
 // 篩選區放上方或左側；預設上方，讓第一次來的人先看到篩選
 let LAYOUT = (LS && LS.getItem("poe2ess.layout")) === "side" ? "side" : "top";
 function setLayout(k, quiet){
-  LAYOUT = k; $(".layout").classList.toggle("top", k === "top");
+  LAYOUT = k; $(".layout").classList.toggle("ftop", k === "top");
   $("#lay").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.l === k));
   if (!quiet && LS) LS.setItem("poe2ess.layout", k);
 }
 function toggle(set, k){ set.has(k) ? set.delete(k) : set.add(k); }
 function activeTags(){
   const t = [];
-  if (state.slot) t.push([`${groupName(state.group)} › ${slotName(state.slot)}`, () => { state.slot = null; }]);
-  else if (state.group) t.push([groupName(state.group), () => { state.group = null; }]);
-  for (const m of state.mechs) t.push([mechShort(m), () => state.mechs.delete(m)]);
-  for (const x of state.tiers) t.push([tierName(x), () => state.tiers.delete(x)]);
-  for (const a of state.affs) t.push([a === "pre" ? L("前綴","Prefix") : L("後綴","Suffix"), () => state.affs.delete(a)]);
-  if (state.fit && state.clvl) t.push([L(`穿得上（Lv ${state.clvl}）`, `Equippable at Lv ${state.clvl}`), () => { state.fit = false; }]);
-  if (state.q) t.push([`“${state.q}”`, () => { state.q = ""; $("#q").value = ""; }]);
+  if (state.slot) t.push([`${groupName(state.group)} › ${slotName(state.slot)}`, () => { state.slot = null; }, "slot"]);
+  else if (state.group) t.push([groupName(state.group), () => { state.group = null; }, "slot"]);
+  for (const m of state.mechs) t.push([mechShort(m), () => state.mechs.delete(m), "mech"]);
+  for (const x of state.tiers) t.push([tierName(x), () => state.tiers.delete(x), "tier"]);
+  for (const a of state.affs) t.push([a === "pre" ? L("前綴","Prefix") : L("後綴","Suffix"), () => state.affs.delete(a), "aff"]);
+  if (state.fit && state.clvl) t.push([L(`穿得上（Lv ${state.clvl}）`, `Equippable at Lv ${state.clvl}`), () => { state.fit = false; }, "me"]);
+  if (state.q) t.push([`“${state.q}”`, () => { state.q = ""; $("#q").value = ""; }, "q"]);
   return t;
 }
 function drawActive(){
   const t = activeTags();
-  $("#active").innerHTML = t.map((x, i) => `<button class="tag" data-i="${i}" title="${esc(L("移除這個條件","Remove"))}">${esc(x[0])}</button>`).join("")
+  $("#active").innerHTML = t.map((x, i) => `<button class="tag c-${x[2]}" data-i="${i}" title="${esc(L("移除這個條件","Remove"))}">${esc(x[0])}</button>`).join("")
     + (t.length > 1 ? `<button class="clear" id="clearall">${L("全部清除","Clear all")}</button>` : "");
   $("#active").querySelectorAll(".tag").forEach(b => b.onclick = () => { t[+b.dataset.i][1](); redraw(); });
   const ca = $("#clearall"); if (ca) ca.onclick = resetAll;
