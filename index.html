@@ -441,10 +441,15 @@ const total = (n, of, unit) => $("#total").innerHTML = `<span class="big">${n}</
 function renderList(){
   $("#tbl").className = "list";
   const s = state.sort;
-  const th = (k, label, cls = "") => `<th data-s="${k}" class="${cls} ${s.startsWith(k) ? "sorted" : ""} ${s === "price-d" && k === "price" ? "desc" : ""}">${label}</th>`;
+  const th = (k, label, cls = "") => { const on = s.startsWith(k);
+    const hint = k === "price" ? (s === "price" ? L("再點一次：價格高→低","Click again: price high → low") : s === "price-d" ? L("再點一次：恢復預設排序","Click again: back to default order") : L("依價格排序","Sort by price"))
+      : on ? L("再點一次：恢復預設排序","Click again: back to default order") : L("依這欄排序","Sort by this column");
+    return `<th data-s="${k}" title="${esc(hint)}" class="${cls} ${on ? "sorted" : ""} ${s === "price-d" && k === "price" ? "desc" : ""}">${label}</th>`; };
   $("#th").innerHTML = `<tr><th></th>${th("name", L("名稱","Name"))}<th>${L("效果","Effect")}</th>${th("lvl", L("需求等級","Req. lvl"), "lvl")}${th("price", L("價格","Price"), "price")}<th></th></tr>`;
   document.querySelectorAll("th[data-s]").forEach(el => el.onclick = () => {
-    const k = el.dataset.s; state.sort = k === "price" && state.sort === "price" ? "price-d" : k; $("#sort").value = state.sort; render();
+    const k = el.dataset.s, cur = state.sort;
+    state.sort = k === "price" ? (cur === "price" ? "price-d" : cur === "price-d" ? "tier" : "price") : (cur === k ? "tier" : k);
+    $("#sort").value = state.sort; render();
   });
   let list = DATA.items.filter(it => matches(it));
   const byTier = (a,b) => TIER_ORDER[a.tier]-TIER_ORDER[b.tier] || a.base.localeCompare(b.base);
@@ -537,15 +542,18 @@ function renderLookup(){
     .filter(x => x.rows.length && words.every(w => x.t.hay.includes(w)))
     .map(x => ({...x, n: new Set(x.rows.map(y => y.it.id)).size}))
     .sort((a,b) => b.n - a.n || tplTxt(a.t).localeCompare(tplTxt(b.t), L("zh-Hant","en")));
-  if (!ts.some(x => x.t.k === state.tpl)) state.tpl = ts[0]?.t.k ?? null;
+  if (state.tpl !== "" && !ts.some(x => x.t.k === state.tpl)) state.tpl = ts[0]?.t.k ?? null;
   $("#lkList").innerHTML = ts.length ? ts.map(({t, n}) => `<button class="opt ${t.k === state.tpl ? "on" : ""}" data-k="${esc(t.k)}"><span class="k">${esc(tplTxt(t))}<span class="d">${affTag(t.aff)}</span></span><span class="c">${n}</span></button>`).join("")
     : `<div class="empty">${L("沒有符合的詞綴","No matching modifiers")}</div>`;
-  $("#lkList").querySelectorAll(".opt").forEach(b => b.onclick = () => { state.tpl = b.dataset.k; renderLookup(); if (matchMedia("(max-width:900px)").matches) $("#lkRes").scrollIntoView({behavior:"smooth"}); });
+  $("#lkList").querySelectorAll(".opt").forEach(b => b.onclick = () => { state.tpl = state.tpl === b.dataset.k ? "" : b.dataset.k; renderLookup(); if (matchMedia("(max-width:900px)").matches) $("#lkRes").scrollIntoView({behavior:"smooth"}); });
   total(ts.length, null, L("種詞綴", "modifiers"));
-  $("#note").innerHTML = L("左邊選詞綴，右邊看哪些精髓或合金能加、用在哪裡、多少錢。數字不同但寫法相同的算同一種。",
-    "Pick a modifier on the left to see which essences or alloys add it, where, and for how much.");
+  const back = state.back && byId(state.back.id);
+  $("#note").innerHTML = (back ? `<button class="clear" id="goback">${esc(L(`← 回到「${nm(back)}」`, `← Back to ${nm(back)}`))}</button>　` : "")
+    + L("左邊選詞綴，右邊看哪些精髓或合金能加、用在哪裡、多少錢。再點一次可取消選取。數字不同但寫法相同的算同一種。",
+    "Pick a modifier on the left to see which essences or alloys add it, where, and for how much. Click it again to deselect.");
+  if (back) $("#goback").onclick = () => { const b = state.back; state.back = null; state.view = b.view; drawTop(); render(); openModal(byId(b.id)); };
   const sel = ts.find(x => x.t.k === state.tpl);
-  if (!sel){ $("#lkRes").innerHTML = `<div class="empty">${L("目前篩選下沒有詞綴","No modifiers under these filters")}</div>`; return; }
+  if (!sel){ $("#lkRes").innerHTML = `<div class="empty">${ts.length ? L("左邊選一種詞綴","Pick a modifier on the left") : L("目前篩選下沒有詞綴","No modifiers under these filters")}</div>`; return; }
   const g = new Map();
   for (const {it, r} of sel.rows){ const k = it.id + "|" + r.mod; if (!g.has(k)) g.set(k, {it, r, lvl:+r.lvl || 0, slots:[]}); g.get(k).slots.push(r.slot); }
   const list = [...g.values()].sort((a,b) => FAM_ORDER[a.it.base]-FAM_ORDER[b.it.base] || TIER_ORDER[a.it.tier]-TIER_ORDER[b.it.tier] || a.lvl-b.lvl);
@@ -649,7 +657,7 @@ function drawActive(){
 function resetAll(){ Object.assign(state, {q:"", group:null, slot:null, fit:false}); state.mechs.clear(); state.tiers.clear(); state.affs.clear(); $("#q").value = ""; redraw(); }
 function drawTop(){
   $("#views").innerHTML = VIEWS.map(v => `<button data-k="${v[0]}" class="${state.view === v[0] ? "on" : ""}">${L(v[1], v[2])}</button>`).join("");
-  $("#views").querySelectorAll("button").forEach(b => b.onclick = () => { state.view = b.dataset.k; drawTop(); render(); });
+  $("#views").querySelectorAll("button").forEach(b => b.onclick = () => { state.view = b.dataset.k; state.back = null; drawTop(); render(); });
   $("#langs").innerHTML = [["zh","中文"],["en","EN"]].map(x => `<button data-k="${x[0]}" class="${LANG === x[0] ? "on" : ""}">${x[1]}</button>`).join("");
   $("#langs").querySelectorAll("button").forEach(b => b.onclick = () => setLang(b.dataset.k));
 }
@@ -805,8 +813,8 @@ function openModal(it){
   $("#mbox .close").onclick = closeModal;
   $("#mbox").querySelectorAll("table.cmp th[data-id]").forEach(th => th.onclick = () => { openModal(byId(th.dataset.id)); $("#modal").scrollTop = 0; });
   $("#mbox").querySelectorAll("a.tpl").forEach(x => x.onclick = e => {
-    e.preventDefault(); closeModal();
-    Object.assign(state, {view:"lookup", tpl:x.dataset.tpl, q:""}); $("#q").value = "";
+    e.preventDefault(); const from = {view: state.view, id: modalId}; closeModal();
+    Object.assign(state, {view:"lookup", tpl:x.dataset.tpl, q:"", back: from}); $("#q").value = "";
     drawTop(); redraw(); scrollTo({top:0});
   });
 }
