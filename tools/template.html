@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoE2 精髓與合金查詢</title>
+<style>
+:root{--bg:#14110e;--panel:#1d1915;--panel2:#26201a;--line:#3a3128;--text:#e8dfd2;--dim:#a39784;--gold:#c8a25a;--gold2:#e7c27a;--blue:#8fb4ff;--magic:#8888ff;--rare:#ffff77;--pre:#7fd1b9;--suf:#e3a3ff;--red:#ff8a7a;--frac:#a29160}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif}
+header{padding:14px 20px 8px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+h1{margin:0;font-size:20px;color:var(--gold2);font-weight:600}
+.meta{color:var(--dim);font-size:12px}
+.controls{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 20px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lbl{color:var(--dim);font-size:12px;min-width:64px}
+input[type=search],select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:inherit}
+input[type=search]{width:280px}
+.chip{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:3px 11px;cursor:pointer;font:inherit;font-size:13px;user-select:none}
+.chip:hover{border-color:var(--gold)}
+.chip.on{background:#3b2f1c;border-color:var(--gold);color:var(--gold2)}
+.chip small{color:var(--dim);margin-left:4px;font-size:11px}
+.chip:disabled{opacity:.3;cursor:not-allowed;border-style:dashed}
+.chip:disabled:hover{border-color:var(--line)}
+.count{color:var(--dim);font-size:12px;margin-left:auto}
+main{padding:10px 20px 40px}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:var(--ctrlh,0);background:var(--panel2);color:var(--dim);font-weight:500;font-size:12px;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap;z-index:2}
+th.sorted{color:var(--gold2)}
+td{padding:6px 8px;border-bottom:1px solid #2a241e;vertical-align:middle}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#221d17}
+td.ic img{width:34px;height:34px;display:block}
+.nm{font-weight:600}
+.en{color:var(--dim);font-size:12px}
+.badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:4px;border:1px solid var(--line);white-space:nowrap;margin:1px 2px 1px 0}
+.b-up{color:var(--rare);border-color:#6b6630}
+.b-rr{color:var(--blue);border-color:#3c4e78}
+.b-fr{color:var(--gold2);border-color:#6b5a30}
+.pre{color:var(--pre)} .suf{color:var(--suf)}
+.mod{font-size:13px}
+.mod .slot{color:var(--dim);font-size:12px;margin-right:4px}
+.price{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.price .ex{color:var(--dim);font-size:11px;display:block}
+.num{text-align:right;font-variant-numeric:tabular-nums;color:var(--dim)}
+#tip{position:fixed;z-index:20;pointer-events:none;max-width:460px;background:#0d0b09f2;border:1px solid var(--gold);border-radius:6px;padding:10px 12px;font-size:13px;display:none;box-shadow:0 6px 24px #000a}
+#tip h4{margin:0 0 2px;color:var(--gold2);font-size:14px}
+#tip .desc{color:var(--blue);margin:4px 0 6px}
+#tip .g{margin:3px 0}
+#tip .g .s{color:var(--dim);font-size:12px}
+#tip .g.hl{background:#3b2f1c;border-radius:4px;padding:0 4px}
+#tip .more{color:var(--dim);font-size:12px;margin-top:6px}
+#modal{position:fixed;inset:0;background:#000b;z-index:30;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:40px 12px}
+#modal .box{background:var(--panel);border:1px solid var(--gold);border-radius:10px;max-width:860px;width:100%;padding:20px 24px;position:relative}
+#modal .close{position:absolute;right:14px;top:10px;background:none;border:0;color:var(--dim);font-size:24px;cursor:pointer}
+.mhead{display:flex;gap:14px;align-items:center}
+.mhead img{width:56px;height:56px}
+.mhead h2{margin:0;color:var(--gold2);font-size:20px}
+.sec{margin-top:16px}
+.sec h3{margin:0 0 6px;font-size:14px;color:var(--gold);border-bottom:1px solid var(--line);padding-bottom:4px}
+.sec ul{margin:4px 0;padding-left:20px}
+.sec li{margin:3px 0}
+.omen{display:flex;gap:10px;align-items:baseline;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 10px;margin:5px 0}
+.omen b{color:var(--gold2)}
+.warn{color:var(--red)}
+table.eff td,table.eff th{position:static;font-size:13px;padding:4px 8px}
+table.eff tr.hl td{background:#3b2f1c}
+a{color:var(--blue)}
+.empty{color:var(--dim);padding:30px;text-align:center}
+footer{color:var(--dim);font-size:12px;padding:0 20px 30px}
+tbody tr.sel{background:#2b241b}
+.stale{color:var(--red);margin-left:6px}
+@media (max-width: 760px){
+  header{padding:10px 12px 6px}
+  h1{font-size:18px}
+  .controls{position:static;padding:8px 12px;gap:6px}
+  input[type=search]{width:100%}
+  #sort{flex:1}
+  .row{flex-wrap:wrap}
+  .lbl{min-width:0;width:100%;margin-bottom:-2px}
+  #groups,#slots,#mechs,#tiers,#affs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;max-width:100%;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .chip{flex:none;padding:5px 12px}
+  .count{margin-left:0;width:100%}
+  main{padding:4px 8px 30px}
+  thead{display:none}
+  table,tbody{display:block}
+  tbody tr{display:grid;grid-template-columns:40px 1fr auto;gap:2px 10px;padding:10px 4px;border-bottom:1px solid #2a241e}
+  td{border:0;padding:0}
+  td.ic{grid-row:1 / span 3}
+  td.ic img{width:36px;height:36px}
+  tbody td:nth-child(2){grid-column:2;grid-row:1}
+  tbody td.price{grid-column:3;grid-row:1 / span 2}
+  tbody td:nth-child(3){grid-column:2 / span 2;grid-row:2}
+  tbody td:nth-child(4){grid-column:2 / span 2;grid-row:3}
+  tbody td.num{display:none}
+  #modal{padding:0}
+  #modal .box{border-radius:0;min-height:100%;padding:16px 14px;border-width:0}
+  .mhead{flex-wrap:wrap}
+  table.eff td,table.eff th{padding:4px 4px;font-size:12px}
+}
+#tip.sheet{left:0 !important;right:0;top:auto !important;bottom:0;max-width:none;max-height:55vh;overflow:auto;border-radius:12px 12px 0 0;border-width:1px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>PoE2 精髓與合金查詢</h1>
+  <span class="meta" id="meta"></span>
+</header>
+<div class="controls" id="controls">
+  <div class="row">
+    <input type="search" id="q" placeholder="搜尋名稱或詞綴（中英文皆可），例如：生命、抗性、Life">
+    <select id="sort">
+      <option value="tier">排序：種類與等階</option>
+      <option value="price">排序：價格（低→高）</option>
+      <option value="price-d">排序：價格（高→低）</option>
+      <option value="lvl">排序：需求等級</option>
+      <option value="name">排序：名稱</option>
+    </select>
+    <button class="chip" id="reset">清除篩選</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="row en" style="font-size:12px">單選的再點一次就取消；複選可點多個，同一組之間是「或」。變灰的選項表示和目前條件不會同時出現，數字是加上該選項後的結果數。</div>
+  <div class="row"><span class="lbl">裝備大類</span><span id="groups"></span></div>
+  <div class="row"><span class="lbl">部位</span><span id="slots"></span></div>
+  <div class="row"><span class="lbl">作用方式</span><span id="mechs"></span></div>
+  <div class="row"><span class="lbl">等階</span><span id="tiers"></span></div>
+  <div class="row"><span class="lbl">新增詞綴</span><span id="affs"></span></div>
+</div>
+<main>
+  <table>
+    <thead><tr>
+      <th></th><th data-s="name">名稱</th><th data-s="tier">作用方式</th><th>在所選部位的效果（滑過看全部，點擊看詳情；手機點一下看效果、再點一下看詳情）</th><th data-s="lvl" class="num">需求等級</th><th data-s="price" class="price">價格</th>
+    </tr></thead>
+    <tbody id="tb"></tbody>
+  </table>
+  <div class="empty" id="empty" hidden>沒有符合條件的項目</div>
+</main>
+<footer id="foot"></footer>
+<div id="tip"></div>
+<div id="modal"><div class="box" id="mbox"></div></div>
+
+<script>
+const DATA = /*DATA*/;
+const EX_PER_C = DATA.ex_per_c;
+
+const GROUPS = {
+  "武器": ["單手劍","單手斧","單手錘","匕首","鏈錘","雙手劍","雙手斧","雙手錘","長矛","細杖","弓","十字弓","魔符","權杖","法杖","長杖"],
+  "防具": ["頭部","胸甲","手套","鞋子","塔盾","輕盾","圓盾","紋章盾","法器"],
+  "飾品": ["戒指","項鍊","腰帶"],
+  "其他": ["箭袋","陷阱"]
+};
+const SLOT_GROUP = {}; for (const [g, ss] of Object.entries(GROUPS)) for (const s of ss) SLOT_GROUP[s] = g;
+const TIERS = [["lesser","低階"],["normal","一般"],["greater","高階"],["perfect","完美"],["corrupted","腐化"],["alloy","合金"]];
+const TIER_NAME = Object.fromEntries(TIERS);
+const TIER_ORDER = Object.fromEntries(TIERS.map((t,i)=>[t[0],i]));
+const MECHS = [["upgrade","魔法 → 稀有，加一條必出詞綴"],["reroll","稀有：隨機移除一條，再加一條必出詞綴"],["fracture","稀有：移除一條，加一條破裂工藝詞綴"]];
+const MECH_SHORT = {upgrade:"魔法→稀有", reroll:"稀有：移除＋新增", fracture:"破裂工藝"};
+const MECH_CLS = {upgrade:"b-up", reroll:"b-rr", fracture:"b-fr"};
+const OMEN = {
+  pre: {tw:"左旋結晶之兆", en:"Omen of Sinistral Crystallisation", eff:"只移除前綴", key:"Omen of Sinistral Crystallisation"},
+  suf: {tw:"右旋結晶之兆", en:"Omen of Dextral Crystallisation", eff:"只移除後綴", key:"Omen of Dextral Crystallisation"}
+};
+
+const state = {q:"", group:null, slot:null, mechs:new Set(), tiers:new Set(), affs:new Set(), sort:"tier"};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function fmtC(c){
+  if (c == null) return '<span class="en">無資料</span>';
+  const v = c >= 10 ? c.toFixed(1) : c >= 1 ? c.toFixed(2) : c.toFixed(3);
+  const ex = c * EX_PER_C;
+  return `${v} C<span class="ex">≈ ${ex >= 10 ? ex.toFixed(0) : ex.toFixed(1)} EX</span>`;
+}
+const affCls = a => a === "前綴" ? "pre" : "suf";
+const affKey = a => a === "前綴" ? "pre" : "suf";
+
+function slotsOf(it){ return it.rows.map(r => r.slot); }
+function rowsInScope(it, st = state){
+  let rs = it.rows;
+  if (st.slot) rs = rs.filter(r => r.slot === st.slot);
+  else if (st.group) rs = rs.filter(r => SLOT_GROUP[r.slot] === st.group);
+  if (st.affs.size) rs = rs.filter(r => st.affs.has(affKey(r.aff)));
+  return rs;
+}
+function groupMods(rows){
+  const m = new Map();
+  for (const r of rows){ const k = r.mod + "|" + r.aff; if (!m.has(k)) m.set(k, {mod:r.mod, en:r.en, aff:r.aff, lvl:r.lvl, slots:[]}); m.get(k).slots.push(r.slot); }
+  return [...m.values()];
+}
+function matches(it, st = state){
+  if (st.mechs.size && !st.mechs.has(it.mech)) return false;
+  if (st.tiers.size && !st.tiers.has(it.tier)) return false;
+  const rs = rowsInScope(it, st);
+  if ((st.group || st.slot || st.affs.size) && !rs.length) return false;
+  if (st.q){
+    const q = st.q.toLowerCase();
+    const hay = [it.tw, it.en, ...it.rows.flatMap(r => [r.mod, r.en])].join(" ").toLowerCase();
+    if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
+  }
+  return true;
+}
+// 假設多套用一個選項後還剩幾項（同一組的其他選項不算），0 就表示不能同時出現
+function countWith(over){ const st = {...state, ...over}; return DATA.items.filter(it => matches(it, st)).length; }
+function minLvl(it){ const rs = rowsInScope(it); const l = (rs.length ? rs : it.rows).map(r => +r.lvl || 0); return l.length ? Math.min(...l) : 0; }
+
+function render(){
+  let list = DATA.items.filter(it => matches(it));
+  const s = state.sort;
+  const byTier = (a,b) => TIER_ORDER[a.tier]-TIER_ORDER[b.tier] || a.base.localeCompare(b.base);
+  list.sort(s === "price" ? (a,b)=>(a.price_c??1e9)-(b.price_c??1e9)
+          : s === "price-d" ? (a,b)=>(b.price_c??-1)-(a.price_c??-1)
+          : s === "lvl" ? (a,b)=>minLvl(a)-minLvl(b) || byTier(a,b)
+          : s === "name" ? (a,b)=>a.tw.localeCompare(b.tw, "zh-Hant")
+          : byTier);
+  document.querySelectorAll("th[data-s]").forEach(th => th.classList.toggle("sorted", s.startsWith(th.dataset.s)));
+  $("#tb").innerHTML = list.map(it => {
+    const rs = rowsInScope(it);
+    const show = groupMods(rs.length ? rs : it.rows);
+    const scoped = !!(state.slot || state.group || state.affs.size);
+    let eff = show.slice(0, 2).map(g => `<div class="mod"><span class="${affCls(g.aff)}">[${g.aff}]</span> ${esc(g.mod)} <span class="slot">${scoped || show.length===1 ? "" : "（"+g.slots.slice(0,3).join("、")+(g.slots.length>3?"…":"")+"）"}</span></div>`).join("");
+    if (show.length > 2) eff += `<div class="en">還有 ${show.length-2} 種效果，滑過查看</div>`;
+    return `<tr data-id="${it.id}">
+      <td class="ic"><img src="${imgOf(it)}" alt="" loading="lazy"></td>
+      <td><div class="nm">${esc(it.tw)}</div><div class="en">${esc(it.en)}</div></td>
+      <td><span class="badge ${MECH_CLS[it.mech]}">${MECH_SHORT[it.mech]}</span><span class="badge">${TIER_NAME[it.tier]}</span></td>
+      <td>${eff}</td>
+      <td class="num">${minLvl(it) || "—"}</td>
+      <td class="price">${fmtC(it.price_c)}</td></tr>`;
+  }).join("");
+  $("#empty").hidden = list.length > 0;
+  $("#count").textContent = `顯示 ${list.length} / ${DATA.items.length} 項`;
+}
+
+function chips(el, items, isOn, onClick, countOf){
+  el.innerHTML = items.map(([k, label]) => {
+    const on = isOn(k), n = countOf ? countOf(k) : null;
+    const off = n === 0 && !on;
+    return `<button class="chip ${on?"on":""}" data-k="${k}" ${off?'disabled title="和目前其他篩選條件不會同時出現"':""}>${label}${n!=null?`<small>${n}</small>`:""}</button>`;
+  }).join(" ");
+  el.querySelectorAll(".chip:not([disabled])").forEach(b => b.onclick = () => { onClick(b.dataset.k); drawControls(); render(); });
+}
+function drawControls(){
+  // 單選：再點一次已選的就取消
+  chips($("#groups"), [["", "全部"], ...Object.keys(GROUPS).map(g => [g, g])], k => (state.group||"") === k,
+    k => { state.group = (!k || state.group === k) ? null : k; state.slot = null; },
+    k => k ? countWith({group:k, slot:null}) : null);
+  const slotList = state.group ? GROUPS[state.group] : Object.values(GROUPS).flat();
+  chips($("#slots"), [["", "全部部位"], ...slotList.map(s => [s, s])], k => (state.slot||"") === k,
+    k => { if (!k || state.slot === k) state.slot = null; else { state.slot = k; state.group = SLOT_GROUP[k]; } },
+    k => k ? countWith({slot:k}) : null);
+  // 複選：點一下加入、再點一下取消
+  const one = k => new Set([k]);
+  chips($("#mechs"), MECHS, k => state.mechs.has(k), k => toggle(state.mechs, k), k => countWith({mechs:one(k)}));
+  chips($("#tiers"), TIERS, k => state.tiers.has(k), k => toggle(state.tiers, k), k => countWith({tiers:one(k)}));
+  chips($("#affs"), [["pre","前綴"],["suf","後綴"]], k => state.affs.has(k), k => toggle(state.affs, k), k => countWith({affs:one(k)}));
+  document.documentElement.style.setProperty("--ctrlh", $("#controls").offsetHeight + "px");
+}
+function toggle(set, k){ set.has(k) ? set.delete(k) : set.add(k); }
+
+function imgOf(it){ return it.img || `icons/${it.id}.webp`; }
+function byId(id){ return DATA.items.find(x => x.id === id); }
+
+// ---------- 滑鼠提示 ----------
+const tip = $("#tip");
+function tipHTML(it){
+  const gs = groupMods(it.rows);
+  const inScope = new Set(rowsInScope(it).map(r => r.slot));
+  const scoped = state.slot || state.group;
+  const lines = gs.map(g => {
+    const hl = scoped && g.slots.some(s => inScope.has(s));
+    return `<div class="g ${hl?"hl":""}"><span class="${affCls(g.aff)}">[${g.aff}]</span> ${esc(g.mod)}<br><span class="s">${g.slots.join("、")}｜需求等級 ${g.lvl}</span></div>`;
+  });
+  return `<h4>${esc(it.tw)}</h4><div class="en">${esc(it.en)}</div><div class="desc">${esc(it.desc)}</div>${lines.slice(0,14).join("")}${lines.length>14?`<div class="more">還有 ${lines.length-14} 種，點擊看完整列表</div>`:""}<div class="more">${TOUCH ? "再點一次這一列，看預兆搭配與建議做法" : "點擊看預兆搭配與建議做法"}</div>`;
+}
+let TOUCH = matchMedia("(hover: none)").matches || matchMedia("(pointer: coarse)").matches;
+let tipFor = null;
+function hideTip(){ tip.style.display = "none"; tip.classList.remove("sheet"); tipFor = null; document.querySelectorAll("tr.sel").forEach(r => r.classList.remove("sel")); }
+$("#tb").addEventListener("mouseover", e => { if (TOUCH) return; const tr = e.target.closest("tr[data-id]"); if (!tr) return; tip.innerHTML = tipHTML(byId(tr.dataset.id)); tip.style.display = "block"; });
+$("#tb").addEventListener("mousemove", e => {
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = e.clientX + 18, y = e.clientY + 14;
+  if (x + w > innerWidth - 8) x = e.clientX - w - 18;
+  if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - h - 8);
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+});
+$("#tb").addEventListener("mouseleave", () => { if (!TOUCH) hideTip(); });
+
+// ---------- 詳情 ----------
+function advice(it){
+  const affs = new Set((rowsInScope(it).length ? rowsInScope(it) : it.rows).map(r => r.aff));
+  const out = {how:[], omen:[], tips:[], warn:[]};
+  if (it.mech === "upgrade"){
+    out.how.push("對<b>魔法物品</b>使用，升級成稀有物品，並保證多一條這顆精髓的詞綴；其餘詞綴隨機。");
+    out.how.push("等階越高（低階 → 一般 → 高階），數值越高，物品等級需求也越高（看效果表的需求等級）。");
+    out.omen.push("<span class='warn'>結晶之兆對這類精髓無效。</span>預兆只對合金、完美精髓、腐化精髓生效。");
+    out.tips.push("先把白裝點成只有 1–2 條好詞的魔法物品，再用精髓升稀有，比直接點稀有穩定。");
+    out.tips.push("想要的詞綴在別的部位也有，就挑「這個部位才有」的精髓，避免和底材已有的詞衝突。");
+    out.tips.push("升級後通常還有空位，可以接著用崇高石補詞，或之後換成完美精髓重洗一條。");
+  } else {
+    out.how.push(it.mech === "fracture"
+      ? "對<b>稀有物品</b>使用：隨機移除一條詞綴，再加一條<b>破裂的工藝詞綴</b>（之後無法被移除）。"
+      : "對<b>稀有物品</b>使用：先隨機移除一條詞綴，再加一條這顆的必出詞綴。");
+    for (const a of ["前綴","後綴"]) if (affs.has(a)){
+      const o = OMEN[affKey(a)], p = DATA.omens[o.key];
+      out.omen.push(`<div class="omen"><b>${o.tw}</b><span class="en">${o.en}</span><span>${o.eff}</span><span style="margin-left:auto">${p!=null?fmtC(p).replace('<span class="ex">',' <span class="en">（').replace('</span>','）</span>'):""}</span></div>
+        <div style="margin:0 0 6px 4px">這顆加的是<span class="${affCls(a)}">${a}</span>：配「${o.tw}」只會移除${a}，另一側的詞綴就不會被洗掉。</div>`);
+    }
+    out.omen.push("預兆的中文說明寫「熔劑」，英文是 Alloy，就是這張表裡的<b>合金</b>；同樣適用於完美精髓與腐化精髓。");
+    out.tips.push("<b>讓結果確定：</b>先讓同一側只剩一條你願意丟掉的廢詞，再配對應的預兆，就一定洗掉那條。");
+    out.tips.push("如果同側有兩條以上可被洗掉的詞，結果是隨機的，先算好會丟掉好詞的機率再動手。");
+    out.warn.push("精髓與合金加的詞綴屬於<b>工藝詞綴</b>，一件物品只能有 1 條（阿斯特里德的創造力符文可多 1 條，但需要插槽）。物品已有工藝詞綴時就不能再用。");
+  }
+  if (it.mech === "fracture"){
+    out.warn.push("破裂後物品<b>不能再用鑄印／血印，也不能重鑄</b>，所以要放在最後一步。");
+    out.tips.push("建議順序：鑄印／血印 → 重鑄 → 裂痕精髓（配左旋結晶之兆）→ 掠奪催化劑補品質。");
+    out.tips.push("近戰 +3 項鍊：+20% 最大品質讓攻擊詞綴品質可到 34%，3 × 1.34 ≈ +4。每顆催化劑加多少品質尚未在遊戲中確認。");
+  }
+  if (it.tier === "corrupted" && it.mech !== "fracture") out.tips.push("腐化精髓的詞綴通常是一般精髓點不到的特殊詞，價格波動大，購買前先看即時價。");
+  if (it.id === "Essence_of_Delirium") out.tips.push("胸甲：分配一個隨機核心天賦，結果隨機，適合賭運氣或找特定核心天賦的流派。");
+  return out;
+}
+function openModal(it){
+  const scopeSlots = new Set(rowsInScope(it).map(r => r.slot));
+  const scoped = state.slot || state.group;
+  const a = advice(it);
+  const rows = it.rows.map(r => `<tr class="${scoped && scopeSlots.has(r.slot) ? "hl" : ""}"><td>${r.slot}</td><td><span class="${affCls(r.aff)}">${r.aff}</span></td><td>${esc(r.mod)}<div class="en">${esc(r.en)}</div></td><td class="num">${r.lvl}</td></tr>`).join("");
+  $("#mbox").innerHTML = `<button class="close" aria-label="關閉">×</button>
+    <div class="mhead"><img src="${imgOf(it)}" alt="" loading="lazy"><div><h2>${esc(it.tw)}</h2><div class="en">${esc(it.en)}</div>
+      <div><span class="badge ${MECH_CLS[it.mech]}">${MECH_SHORT[it.mech]}</span><span class="badge">${TIER_NAME[it.tier]}</span></div></div>
+      <div class="price" style="margin-left:auto;font-size:16px">${fmtC(it.price_c)}</div></div>
+    <div class="sec"><h3>作用</h3><ul>${a.how.map(x=>`<li>${x}</li>`).join("")}</ul></div>
+    <div class="sec"><h3>可搭配的預兆</h3>${a.omen.join("")}</div>
+    <div class="sec"><h3>推薦做法</h3><ul>${a.tips.map(x=>`<li>${x}</li>`).join("")}</ul></div>
+    ${a.warn.length?`<div class="sec"><h3>注意</h3><ul>${a.warn.map(x=>`<li class="warn">${x}</li>`).join("")}</ul></div>`:""}
+    <div class="sec"><h3>各部位效果（${it.rows.length}）</h3><table class="eff"><thead><tr><th>部位</th><th>類型</th><th>詞綴</th><th class="num">需求等級</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="sec en">資料：<a href="https://poe2db.tw/tw/${it.id}" target="_blank" rel="noopener">poe2db.tw/tw/${it.id}</a></div>`;
+  $("#modal").style.display = "flex";
+  $("#mbox .close").onclick = closeModal;
+}
+function closeModal(){ $("#modal").style.display = "none"; }
+$("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
+addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+$("#tb").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-id]"); if (!tr) return;
+  if (TOUCH && tipFor !== tr.dataset.id){
+    hideTip(); tipFor = tr.dataset.id; tr.classList.add("sel");
+    tip.innerHTML = tipHTML(byId(tipFor)); tip.classList.add("sheet"); tip.style.display = "block";
+    return;
+  }
+  hideTip(); openModal(byId(tr.dataset.id));
+});
+document.addEventListener("click", e => { if (TOUCH && tipFor && !e.target.closest("#tb")) hideTip(); });
+
+// ---------- 其他控制 ----------
+$("#q").addEventListener("input", e => { state.q = e.target.value.trim(); drawControls(); render(); });
+$("#sort").addEventListener("change", e => { state.sort = e.target.value; render(); });
+document.querySelectorAll("th[data-s]").forEach(th => th.onclick = () => {
+  const k = th.dataset.s; state.sort = k === "price" && state.sort === "price" ? "price-d" : k; $("#sort").value = state.sort; render();
+});
+$("#reset").onclick = () => { Object.assign(state, {q:"", group:null, slot:null, sort:"tier"}); state.mechs.clear(); state.tiers.clear(); state.affs.clear(); $("#q").value = ""; $("#sort").value = "tier"; drawControls(); render(); };
+addEventListener("resize", () => document.documentElement.style.setProperty("--ctrlh", $("#controls").offsetHeight + "px"));
+
+const pricedAt = new Date(DATA.priced_at);
+const pricedTxt = isNaN(pricedAt) ? DATA.priced_at : pricedAt.toLocaleString("zh-TW", {hour12:false, year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit"});
+const staleDays = isNaN(pricedAt) ? 0 : (Date.now() - pricedAt) / 864e5;
+$("#meta").innerHTML = `${DATA.items.length} 種（精髓 ${DATA.items.filter(x=>x.kind==="essence").length}、合金 ${DATA.items.filter(x=>x.kind==="alloy").length}）｜價格更新於 ${esc(pricedTxt)}，1 D = ${DATA.d_in_c} C，1 C ≈ ${EX_PER_C.toFixed(1)} EX${staleDays > 3 ? `<span class="stale">價格已 ${Math.floor(staleDays)} 天沒更新</span>` : ""}`;
+$("#foot").innerHTML = `資料來源：詞綴與圖示取自 poe2db.tw（繁中／英文）；價格取自 poe.ninja，每天自動更新一次（更新於 ${esc(pricedTxt)}）。價格會變動，購買前請看即時價。`;
+drawControls(); render();
+</script>
+</body>
+</html>

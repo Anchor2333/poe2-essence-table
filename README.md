@@ -1,11 +1,34 @@
 # PoE2 精髓與合金查詢
 
+**線上版：https://anchor2333.github.io/poe2-essence-table/**
+
 Path of Exile 2 精髓（82 種）與合金（13 種）的互動查詢表，繁體中文介面。
 
-- 依裝備大類、部位、作用方式（魔法升稀有／稀有移除再新增／破裂工藝）、等階、前綴或後綴篩選
-- 滑鼠滑過看各部位效果，點擊看可搭配的結晶之兆與建議做法
-- 價格以混沌石（C）標示，附崇高石（EX）換算
+- 依裝備大類、部位、作用方式（魔法升稀有／稀有移除再新增／破裂工藝）、等階、前綴或後綴篩選；再點一次取消，不會同時出現的選項會變灰
+- 電腦：滑鼠滑過看各部位效果，點擊看可搭配的結晶之兆與建議做法
+- 手機：點一下看效果，再點一下看詳情
+- 價格以混沌石（C）標示，附崇高石（EX）換算，每天由 GitHub Actions 自動更新
 
-單一 HTML 檔，圖示與資料都已內嵌，下載 `index.html` 後可離線開啟。
+## 檔案
 
-資料來源：詞綴與圖示取自 poe2db.tw，價格取自 poe.ninja 與 poe2scout（2026-12-21）。價格不會自動更新。
+| 路徑 | 用途 |
+|---|---|
+| `index.html` | 網頁（由 `tools/build.py` 產生，不要手改） |
+| `tools/template.html` | 網頁範本，改版面或功能改這裡 |
+| `data/essences.json` | 精髓與合金的詞綴資料 |
+| `data/prices.json` | 價格（C），每天自動更新 |
+| `icons/` | 圖示 |
+| `.github/workflows/update-prices.yml` | 每日更新價格 |
+
+## 更新方式
+
+```
+python tools/fetch_prices.py     # 只更新價格（Actions 每天自動執行）
+python tools/fetch_poe2db.py     # 遊戲改版後重抓詞綴與圖示
+python tools/build.py            # 重建 index.html
+python tools/build.py --inline 精髓查詢.html   # 產生圖示內嵌、可離線開的單一檔案
+```
+
+只需要 Python 3，不用安裝其他套件。
+
+資料來源：詞綴與圖示取自 poe2db.tw，價格取自 poe.ninja。
