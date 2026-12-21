@@ -14,6 +14,13 @@ PoE2 Essence & Alloy Finder — Traditional Chinese / English UI (toggle at top 
 - 等級提醒：填入角色等級後，詞綴等級比你高的會標紅，也可以只看穿得上的；詳情裡說明裝上後的穿戴需求與物品等級（官方未公布的部分標「未確認」）
 - 價格以混沌石（C）標示，附崇高石（EX）換算，每天由 GitHub Actions 自動更新
 
+## 改版預覽
+
+新版面先放在 **https://anchor2333.github.io/poe2-essence-table/preview/**（範本 `tools/template_next.html`），舊版 `index.html` 不受影響。改版前的版本打了標籤 `v1-classic`。
+
+- 採用新版：把 `tools/template_next.html` 改名成 `tools/template.html`，刪掉 `preview/`，重新 build。
+- 不要新版：刪掉 `tools/template_next.html` 和 `preview/` 就好。
+
 ## 檔案
 
 | 路徑 | 用途 |
