@@ -54,7 +54,33 @@ b.n{color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
 #fbtn{display:none}
 
 /* 版面 */
-.layout{display:grid;grid-template-columns:272px minmax(0,1fr);min-height:calc(100vh - 60px)}
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);min-height:calc(100vh - 60px)}
+.fhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 10px;border-bottom:1px solid var(--line)}
+.fhead b{font-size:15px;color:var(--gold2)}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:2px;gap:2px}
+.seg button{background:none;border:0;border-radius:5px;padding:3px 9px;font-size:12.5px;font-weight:650;color:var(--muted);cursor:pointer;white-space:nowrap}
+.seg button:hover{color:var(--text)}
+.seg button.on{background:var(--gold-bg);color:var(--gold2)}
+.affrow{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+/* 篩選放上方（電腦版） */
+@media (min-width: 901px){
+  .layout.top{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+  .layout.top aside{position:static;height:auto;overflow:visible;border-right:0;border-bottom:1px solid var(--line);padding:12px 20px 4px;
+    display:grid;grid-template-columns:minmax(250px,1.3fr) minmax(150px,.7fr) minmax(220px,1fr) minmax(190px,.9fr);gap:0 28px;align-items:start}
+  .layout.top #sdyn{display:contents}
+  .layout.top .fhead,.layout.top #sgroups{grid-column:1 / -1}
+  .layout.top .blk{border-bottom:0;padding:10px 0 8px}
+  .layout.top .blk:first-child{padding-top:10px}
+  .layout.top .affrow{grid-template-columns:1fr}
+  .layout.top #stiers .tl{display:grid;grid-template-columns:1fr 1fr;gap:0 6px}
+  .layout.top #sgroups{border-top:1px solid var(--line);padding-top:10px}
+  .layout.top #sme{order:1}
+  .layout.top #sgroups{order:2}
+  .layout.top .grp{display:flex;align-items:flex-start;gap:8px;margin-bottom:4px}
+  .layout.top .grp>.opt{width:120px;flex:none}
+  .layout.top .grp .slots{flex:1;display:flex;flex-wrap:wrap;margin:0;gap:4px}
+  .layout.top .grp .sl{min-width:74px}
+}
 aside{background:var(--side);border-right:1px solid var(--line);padding:14px 14px 40px;position:sticky;top:var(--toph,58px);height:calc(100vh - var(--toph,58px));overflow:auto}
 .blk{padding:12px 0;border-bottom:1px solid var(--line)}
 .blk:first-child{padding-top:0}
@@ -228,6 +254,7 @@ footer{color:var(--faint);font-size:12px;padding:18px 20px 30px;border-top:1px s
   .stats{grid-template-columns:1fr}
 }
 .side-head{display:none}
+@media (max-width: 900px){ .fhead{display:none} }
 .mlv{display:none}
 </style>
 </head>
@@ -501,14 +528,14 @@ function drawSide(){
   const one = k => new Set([k]);
   const groups = Object.keys(GROUPS).map(g => {
     const slots = GROUPS[g].map(s => { const n = countWith({slot:s}); const on = state.slot === s; return `<button class="sl ${on ? "on" : ""}" data-slot="${s}" ${n === 0 && !on ? "disabled" : ""} title="${esc(slotName(s))}"><span>${esc(slotName(s))}</span><i>${n}</i></button>`; }).join("");
-    return opt(g, groupName(g), "", state.group === g && !state.slot, countWith({group:g, slot:null}), true).replace('class="opt', 'data-group="1" class="opt') + `<div class="slots">${slots}</div>`;
+    return `<div class="grp">` + opt(g, groupName(g), "", state.group === g && !state.slot, countWith({group:g, slot:null}), true).replace('class="opt', 'data-group="1" class="opt') + `<div class="slots">${slots}</div></div>`;
   }).join("");
   if (!$("#sme") || $("#side").dataset.lang !== LANG) drawMe();
   $("#sdyn").innerHTML = `
-    <div class="blk" id="sgroups"><div class="sec-h">${L("裝備部位","Item class")}</div>${groups}</div>
     <div class="blk" id="smechs"><div class="sec-h">${L("作用方式","Mechanic")}</div>${MECHS.map(m => opt(m[0], L(m[1], m[2]), L(m[3], m[4]), state.mechs.has(m[0]), countWith({mechs:one(m[0])}))).join("")}</div>
-    <div class="blk" id="stiers"><div class="sec-h">${L("等階","Tier")}</div>${TIERS.map(t => opt(t[0], L(t[1], t[2]), "", state.tiers.has(t[0]), countWith({tiers:one(t[0])}))).join("")}</div>
-    <div class="blk" id="saffs"><div class="sec-h">${L("新增的詞綴","Adds a")}</div>${[["pre",L("前綴","Prefix")],["suf",L("後綴","Suffix")]].map(a => opt(a[0], `<span class="${a[0]}">${a[1]}</span>`, "", state.affs.has(a[0]), countWith({affs:one(a[0])}))).join("")}</div>`;
+    <div class="blk" id="saffs"><div class="sec-h">${L("新增的詞綴","Adds a")}</div><div class="affrow">${[["pre",L("前綴","Prefix")],["suf",L("後綴","Suffix")]].map(a => opt(a[0], `<span class="${a[0]}">${a[1]}</span>`, "", state.affs.has(a[0]), countWith({affs:one(a[0])}))).join("")}</div></div>
+    <div class="blk" id="stiers"><div class="sec-h">${L("等階","Tier")}</div><div class="tl">${TIERS.map(t => opt(t[0], L(t[1], t[2]), "", state.tiers.has(t[0]), countWith({tiers:one(t[0])}))).join("")}</div></div>
+    <div class="blk" id="sgroups"><div class="sec-h">${L("裝備部位","Item class")}</div>${groups}</div>`;
   $("#fit").checked = state.fit; $("#fit").disabled = !state.clvl;
   const on = (sel, fn) => $("#side").querySelectorAll(sel).forEach(b => b.onclick = () => { fn(b); redraw(); });
   on("#sgroups .opt", b => { const g = b.dataset.k; state.group = (state.group === g && !state.slot) ? null : g; state.slot = null; });
@@ -522,10 +549,13 @@ function drawMe(){
   $("#side").dataset.lang = LANG;
   $("#side").innerHTML = `
     <div class="side-head"><b>${L("篩選","Filters")}</b><button class="clear" id="sdone">${L("完成","Done")}</button></div>
+    <div class="fhead"><b>${L("篩選","Filters")}</b><span class="seg" id="lay" title="${esc(L("篩選區放哪裡","Where the filters go"))}">${[["top",L("放上方","Top")],["side",L("放左側","Left")]].map(x => `<button data-l="${x[0]}">${x[1]}</button>`).join("")}</span></div>
+    <div id="sdyn"></div>
     <div class="blk" id="sme"><div class="sec-h">${L("我的角色","My character")}</div>
       <label class="me"><span class="k">${L("角色等級","Level")}</span><input type="number" id="clvl" min="1" max="100" inputmode="numeric" placeholder="—" value="${state.clvl || ""}"></label>
-      <label class="tog"><input type="checkbox" id="fit"><span class="k">${L("只看穿得上的","Only what I can equip")}</span></label></div>
-    <div id="sdyn"></div>`;
+      <label class="tog"><input type="checkbox" id="fit"><span class="k">${L("只看穿得上的","Only what I can equip")}</span></label></div>`;
+  $("#lay").querySelectorAll("button").forEach(b => b.onclick = () => setLayout(b.dataset.l));
+  setLayout(LAYOUT, true);
   $("#clvl").oninput = e => {
     const v = Math.max(0, Math.min(100, Math.floor(+e.target.value || 0))); state.clvl = v;
     if (!v) state.fit = false;
@@ -534,6 +564,13 @@ function drawMe(){
   };
   $("#fit").onchange = e => { state.fit = e.target.checked; redraw(); };
   $("#sdone").onclick = () => $("#side").classList.remove("open");
+}
+// 篩選區放上方或左側；預設上方，讓第一次來的人先看到篩選
+let LAYOUT = (LS && LS.getItem("poe2ess.layout")) === "side" ? "side" : "top";
+function setLayout(k, quiet){
+  LAYOUT = k; $(".layout").classList.toggle("top", k === "top");
+  $("#lay").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.l === k));
+  if (!quiet && LS) LS.setItem("poe2ess.layout", k);
 }
 function toggle(set, k){ set.has(k) ? set.delete(k) : set.add(k); }
 function activeTags(){
